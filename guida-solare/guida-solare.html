@@ -643,6 +643,93 @@
   return { RECUPERO, PERSE, OTTIM, guadagno, sogliaOmbre, stringaMista, BLUETTI, BLU, bluetti };
 });
 </script>
+<script>/* Guida solare: funzioni riprese e adattate da due progetti con licenza PolyForm Noncommercial 1.0.0
+   https://polyformproject.org/licenses/noncommercial/1.0.0 (testo in licenze/). Solo uso non commerciale.
+
+   Required Notice: Copyright Archeido S.r.l. (https://archeido.com)
+     da SolarIQ (https://github.com/archeido-srl/solariq): horizonAt, taglio della luce diretta sotto l'orizzonte,
+     optimizeOrientation, PRICE_HISTORY e verifica di un impianto gia' installato.
+   Required Notice: Copyright 2026 Antonio Guida
+     da PV Lab (https://github.com/AntoG00/PVLab): loan_schedule, solve_implied_taeg e flussi con interessi.
+
+   Modifiche: tradotte da Python e da moduli ES, collegate al motore della guida, griglia di ricerca ridotta,
+   anni passati con primo anno parziale, scambio sul posto e detrazione. */
+(function (radice, fabbrica) {
+  if (typeof module === 'object' && module.exports) module.exports = fabbrica(); else radice.TerziSolare = fabbrica();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  /* ---- SolarIQ ---- */
+  /* Altezza dell'orizzonte, in gradi, verso un azimut. profilo: [{az, h}] ordinato per azimut. */
+  function orizzonteA(profilo, azimut) {
+    if (!profilo || !profilo.length) return 0;
+    const a = ((azimut % 360) + 360) % 360; let prima = profilo[profilo.length - 1], dopo = profilo[0];
+    for (let i = 0; i < profilo.length; i++) { if (profilo[i].az <= a) prima = profilo[i]; if (profilo[i].az >= a) { dopo = profilo[i]; break; } }
+    const arco = ((dopo.az - prima.az + 360) % 360) || 1, t = ((a - prima.az + 360) % 360) / arco;
+    return prima.h + (dopo.h - prima.h) * t;
+  }
+  /* Quota di produzione che resta, ora per ora: con il sole dietro l'ostacolo rimane solo la luce diffusa. */
+  function fattoreOrizzonte(M, meteo, falda, profilo, lat, lon) {
+    const k = new Float64Array(M.ORE).fill(1); if (!profilo.some(p => p.h > 0)) return k;
+    const Gb = Float32Array.from(meteo.Gb), G = Float32Array.from(meteo.G);
+    for (let i = 0; i < M.ORE; i++) if (Gb[i] > 0) { const s = M.posizioneSole(i + meteo.scarto, lat, lon); if (90 - s.zenit < orizzonteA(profilo, s.azimut)) { Gb[i] = 0; G[i] = Math.min(G[i], meteo.Gd[i]); } }
+    const con = M.produzioneUtc({ ...meteo, G, Gb }, falda.incl, falda.az, .14, false).e, senza = M.produzioneUtc(meteo, falda.incl, falda.az, .14, false).e;
+    for (let i = 0; i < M.ORE; i++) { const j = M.utcDi(i); if (senza[j] > 0) k[i] = Math.min(1, con[j] / senza[j]); }
+    return k;
+  }
+  /* Inclinazione e orientamento che danno piu' energia: passata larga, poi rifinitura. resa(incl, az) -> kWh/kWp */
+  function orientamentoMigliore(resa) {
+    let m = { incl: 30, az: 180, resa: -1 }; const prova = (incl, az) => { const r = resa(incl, az); if (r > m.resa) m = { incl, az, resa: r }; };
+    for (let i = 10; i <= 60; i += 10) for (let a = 120; a <= 240; a += 20) prova(i, a);
+    const c = m; for (const i of [c.incl - 5, c.incl, c.incl + 5]) for (const a of [c.az - 10, c.az, c.az + 10]) if (i !== c.incl || a !== c.az) prova(i, a);
+    return m;
+  }
+  /* Prezzi medi per le famiglie, €/kWh. SolarIQ li ricava da ARERA (acquisto) e PUN (vendita). Sono medie approssimate. */
+  const STORICO = {
+    2015: [.191, .052], 2016: [.184, .042], 2017: [.198, .054], 2018: [.207, .061], 2019: [.212, .052], 2020: [.196, .038],
+    2021: [.231, .125], 2022: [.371, .300], 2023: [.301, .130], 2024: [.265, .110], 2025: [.285, .100], 2026: [.300, .100]
+  };
+  /* Quanto ha gia' reso un impianto. auto, imm: kWh di quest'anno usati in casa e ceduti. fine: parte trascorsa dell'anno in corso.
+     ssp: valore di un kWh ceduto diviso il prezzo di acquisto, se c'e' lo scambio sul posto. */
+  function giaRecuperato({ da, oggi, fine = 1, auto, imm, prezzi, ssp = null, degrado = .005, spesa = 0, aliquota = 0, incassi = 0, spese = 0, k = 1 }) {
+    const anni = []; const altri = (incassi - spese) / Math.max(1, oggi - da + 1);   // incentivi e spese passate distribuiti in parti uguali
+    let cum = -spesa, pari = null, bolletta = 0, detr = 0;
+    for (let y = da; y <= oggi; y++) {
+      const [acq, ven] = STORICO[Math.max(2015, y)] || [prezzi.acquisto, prezzi.vendita], q = y === oggi ? fine * (y === da ? .5 : 1) : y === da ? .5 : 1, resa = Math.pow(1 - degrado, y - oggi);
+      const b = q * resa * (auto * acq + imm * (ssp != null ? ssp * acq : ven)) * k, d = y > da && y <= da + 10 ? spesa * aliquota / 10 : 0;
+      bolletta += b; detr += d; cum += b + d + altri; if (pari == null && spesa > 0 && cum >= 0) pari = y; anni.push({ y, b, d, altri, cum });
+    }
+    const avuto = bolletta + detr + incassi - spese; let manca = Math.max(0, spesa - avuto), futuro = null;
+    if (spesa > 0 && manca > 0) for (let t = 1; t <= 25; t++) {
+      const b = Math.pow(1 - degrado, t) * (auto * prezzi.acquisto + imm * (ssp != null ? ssp * prezzi.acquisto : prezzi.vendita)) + (oggi + t <= da + 10 ? spesa * aliquota / 10 : 0);
+      if (manca <= b) { futuro = oggi + t; break; } manca -= b;
+    }
+    return { anni, bolletta, detr, avuto, quota: spesa > 0 ? avuto / spesa : null, manca: Math.max(0, spesa - avuto), pari, futuro };
+  }
+
+  /* ---- PV Lab ---- */
+  /* Piano di ammortamento a rata costante: pagato e debito residuo per ogni anno. */
+  function piano(capitale, tan, anni, orizzonte) {
+    const pagato = new Float64Array(orizzonte), interessi = new Float64Array(orizzonte), residuo = new Float64Array(orizzonte), n = Math.round(anni * 12), r = tan / 12;
+    if (!(capitale > 0) || !(n > 0)) return { rata: 0, pagato, interessi, residuo, totInteressi: 0 };
+    const rata = r === 0 ? capitale / n : capitale * r / (1 - Math.pow(1 + r, -n)); let saldo = capitale, tot = 0;
+    for (let m = 0; m < n; m++) { const y = Math.floor(m / 12), i = saldo * r, p = Math.min(rata, saldo + i); saldo = Math.max(saldo + i - p, 0); tot += i; if (y < orizzonte) { pagato[y] += p; interessi[y] += i; residuo[y] = saldo; } }
+    return { rata, pagato, interessi, residuo, totInteressi: tot };
+  }
+  /* TAEG: tasso annuo effettivo che pareggia i soldi ricevuti (tolte le spese) e le rate. */
+  function taeg(netto, rata, mesi) {
+    if (!(netto > 0) || !(rata > 0) || !(mesi > 0)) return null; if (Math.abs(rata * mesi - netto) < 1e-9 * netto) return 0; if (rata * mesi < netto) return null;
+    const f = r => rata * (1 - Math.pow(1 + r, -mesi)) / r - netto; let a = 1e-12, b = 1; while (f(b) > 0 && b < 1e4) b *= 2;
+    for (let i = 0; i < 80; i++) { const m = (a + b) / 2; if (f(m) > 0) a = m; else b = m; } return Math.pow(1 + (a + b) / 2, 12) - 1;
+  }
+  /* flussi: anno 0..N dell'investimento pagato subito. conInteressi serve al rientro, propri sono i soldi che escono ed entrano davvero. */
+  function conPrestito({ flussi, importo, tan, anni, spese = 0 }) {
+    const p = Math.min(Math.max(0, importo), -flussi[0]), a = piano(p, tan, anni, flussi.length - 1);
+    const conInteressi = flussi.map((f, t) => t ? f - a.interessi[t - 1] : f - spese), propri = flussi.map((f, t) => t ? f - a.pagato[t - 1] : f + p - spese);
+    return { importo: p, rata: a.rata, totInteressi: a.totInteressi, taeg: taeg(p - spese, a.rata, Math.round(anni * 12)), conInteressi, propri, anniSotto: propri.slice(1).filter((x, t) => t < Math.ceil(anni) && x < -.5).length, peggiore: Math.min(0, ...propri.slice(1, Math.ceil(anni) + 1)) };
+  }
+  return { orizzonteA, fattoreOrizzonte, orientamentoMigliore, STORICO, giaRecuperato, piano, taeg, conPrestito };
+});
+</script>
 <script>/* Guida solare: dispersioni dell'edificio, potenza e consumo di riscaldamento, confronto tra generatori. Funzioni pure.
    Metodo mensile semplificato da UNI/TS 11300-1; potenza di progetto come somma di trasmissione e ventilazione. */
 (function (radice, fabbrica) {
@@ -861,8 +948,9 @@ window.TermicaVista = { base: BASE, modulo, esiti, calcola, mostra, grafici, scr
 <script>/* Guida solare: interfaccia. Un solo elemento <guida-solare>, che oggi vive in una pagina
    e domani puo' essere registrato come pannello di Home Assistant senza cambiare i calcoli. */
 {
-const M = window.MotoreSolare, K = window.ComputoSolare, DATI = window.DATI_SOLARE, G = window.LuogoSolare, A = G.carica(window.COMUNI_SOLARE), TV = window.TermicaVista, Q = window.AlternativeSolare;
-const n0 = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 0, useGrouping: 'always' }), n1 = new Intl.NumberFormat('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 }), n3 = new Intl.NumberFormat('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+const M = window.MotoreSolare, K = window.ComputoSolare, DATI = window.DATI_SOLARE, G = window.LuogoSolare, A = G.carica(window.COMUNI_SOLARE), TV = window.TermicaVista, Q = window.AlternativeSolare, T3 = window.TerziSolare;
+const LATI = [['oE', 'Est', 90], ['oSE', 'Sud-est', 135], ['oS', 'Sud', 180], ['oSO', 'Sud-ovest', 225], ['oO', 'Ovest', 270]];
+const n0 = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 0, useGrouping: 'always' }), n1 = new Intl.NumberFormat('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 }), n2 = new Intl.NumberFormat('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), n3 = new Intl.NumberFormat('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 const eur = x => n0.format(Math.round(x)) + '\u00a0€', pct = x => n0.format(x * 100) + '%', kwh = x => n0.format(x) + '\u00a0kWh';
 const anniT = x => x == null ? 'non rientra' : n1.format(x) + '\u00a0anni';
 const MESI = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
@@ -874,7 +962,7 @@ const FISCO = {
 };
 const BASE = {
   modo: 'nuovo', regione: 'Piemonte', contratto: '3 kW', annuo: 3500, sposta: 0,
-  kwp: 4.5, incl: 25, az: 180, ombre: 0, falde: 'una', incl2: 25, az2: 270, quota2: 50, ottim: 'no', nOmbra: '', recOmbre: 36, contributo: 0, resa: '', anno: 2018, tec: 'lfp', cap: 5, resaB: '', vuotoB: '', cicliB: '', anniB: '',
+  kwp: 4.5, incl: 25, az: 180, ombre: 0, falde: 'una', incl2: 25, az2: 270, quota2: 50, ottim: 'no', nOmbra: '', recOmbre: 36, contributo: 0, oE: 0, oSE: 0, oS: 0, oSO: 0, oO: 0, prestito: 0, tan: 7, durataP: 10, speseP: 200, spesaAll: '', detrAll: 50, incassiAll: 0, speseAll: 0, resa: '', anno: 2018, tec: 'lfp', cap: 5, resaB: '', vuotoB: '', cicliB: '', anniB: '',
   costoModo: 'computo', tetto: 'tegole', fasi: '0', wp: 450, file: '', passo: '', lDc: 15, lAc: 15, ore: '', costoOra: 28, ricarico: 27.6, voc: '', vmp: '', isc: '', imp: '', bVoc: '', gP: '', pInv: '', vMax: '', mpptMin: '', mpptMax: '', pz: {},
   comune: 'Torino|TO', area: '', eurKwp: 1400, eurKwhB: '', preventivo: '', inverter: 1500, vitaInv: 13, annoInv: '', visita: 150, ogni: '', lavaggio: 8, lavaggi: 1, danni: 'polizza', polizza: 150, manTot: '', manConta: false,
   prezzoModo: 'unico', acquisto: 0.382, f1: 0.379, f23: 0.383, vendita: 0.0475, aumento: 0,
@@ -953,9 +1041,10 @@ ${campo('az', 'Orientamento', 'gradi', 'min="0" max="360" step="5"', '90 Est, 18
 ${scelta('falde', 'Falde del tetto', [['una', 'Tutti i moduli su una falda'], ['due', 'Due falde, ognuna sul suo ingresso'], ['dueS', 'Due falde sulla stessa stringa']])}<div id="b-falda2" class="griglia" style="padding:0">${campo('incl2', 'Seconda falda: inclinazione', 'gradi', 'min="0" max="90" step="1"')}${campo('az2', 'Seconda falda: orientamento', 'gradi', 'min="0" max="360" step="5"')}${campo('quota2', 'Moduli sulla seconda falda', '%', 'min="5" max="95" step="5"')}</div>
 <div id="b-ottim">${scelta('ottim', 'Ottimizzatori', [['no', 'Nessuno'], ...Object.entries(Q.OTTIM).map(([k, x]) => [k, x.nome])])}</div>
 <details><summary>Dati degli ottimizzatori</summary><div class="griglia">${campo('nOmbra', 'Moduli in ombra', '', 'min="1" max="400" step="1" placeholder="un terzo"')}${campo('recOmbre', 'Ombra recuperata', '%', 'min="0" max="100" step="1"', '36% è la media misurata su 542 ottimizzatori.')}</div></details>
+<details><summary>Ostacoli all’orizzonte</summary><div class="griglia"><p class="nota">Case, alberi o colline che coprono tutto il tetto insieme. Scrivi quanti gradi salgono sopra l’orizzonte: un ostacolo più alto del tetto di 10 metri, a 30 metri di distanza, vale 18 gradi. Non contarli anche nella perdita per ombre.</p>${LATI.map(([k, n]) => campo(k, n, 'gradi', 'min="0" max="80" step="1"')).join('')}</div></details>
 ${campo('resa', 'Resa annua da PVGIS', 'kWh/kWp', 'min="0" step="10" placeholder="calcolata"', 'Vuoto: la calcolo per il tuo comune.')}
 <label for="fpvgis"><span>File PVGIS (JSON)</span><input id="fpvgis" type="file" accept=".json,application/json"><small id="pvgis-n"></small></label>
-<div id="b-anno">${campo('anno', 'Anno di entrata in funzione', '', 'min="1995" max="2027" step="1"')}</div>
+<div id="b-anno">${campo('anno', 'Anno di entrata in funzione', '', 'min="1995" max="2027" step="1"')}<details><summary>Quanto è costato allora</summary><div class="griglia">${campo('spesaAll', 'Spesa di allora', '€', 'min="0" step="100"', 'Serve a dire quanta ne hai già recuperata.')}${campo('detrAll', 'Detrazione di allora, in 10 anni', '%', 'min="0" max="110" step="1"')}${campo('incassiAll', 'Incentivi incassati finora', '€', 'min="0" step="100"', 'Per esempio il Conto Energia.')}${campo('speseAll', 'Manutenzione e riparazioni finora', '€', 'min="0" step="50"')}</div></details></div>
 <div id="b-costopv" class="griglia" style="padding:0">${campo('area', 'Superficie di tetto utile', 'm²', 'min="0" step="1" placeholder="abbondante"', 'Se è poca, contano di più i moduli efficienti.')}</div>
 </div></details>
 <details><summary>Manutenzione e usura</summary><div class="griglia">
@@ -986,17 +1075,21 @@ ${campo('contributo', 'Contributo regionale o comunale', '€', 'min="0" step="1
 ${campo('irpef', 'IRPEF che puoi ancora scalare', '€/anno', 'min="0" step="100"', 'Se paghi meno imposta della rata, la differenza si perde.')}${campo('irpefV', 'Aliquota sul ricavo dell’energia ceduta', '%', 'min="0" max="43" step="1"')}
 <div id="b-ssp" class="griglia" style="padding:0"><label class="spunta" for="ssp"><input id="ssp" type="checkbox"><span>Ho ancora lo scambio sul posto</span></label><div id="ssp-c" class="griglia" style="padding:0">${campo('sspVal', 'Valore di 1 kWh immesso con lo scambio', '€/kWh', 'min="0" step="0.01"', 'Dai conguagli GSE: contributo diviso kWh immessi. 0,15 è solo un esempio.')}${campo('sspAnno', 'Anno di uscita', '', 'min="2025" max="2045" step="1"', '15 anni dopo il primo accesso (ARERA 457/2024).')}</div></div>
 </div></details>
+<details><summary>Prestito</summary><div class="griglia">${campo('prestito', 'Importo finanziato', '€', 'min="0" step="500"', '0 se paghi subito. Al massimo conto tutta la spesa.')}${campo('tan', 'TAN', '%', 'min="0" max="30" step="0.1"', '7% è solo un esempio: usa quello della tua offerta.')}${campo('durataP', 'Durata', 'anni', 'min="1" max="20" step="1"')}${campo('speseP', 'Spese iniziali', '€', 'min="0" step="10"', 'Istruttoria, imposta, perizia.')}</div></details>
 </div><div id="f-calore" class="dati" hidden>${TV.modulo({ campo, scelta })}</div>
 <details><summary>Salva o riprendi il progetto</summary><div class="griglia"><p class="nota">Copia il testo e conservalo: incollandolo qui riapri lo stesso progetto. I file caricati vanno ricaricati.</p><textarea id="testo" aria-label="Dati del progetto"></textarea><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="bott" id="copia">Copia il progetto</button><button type="button" class="bott" id="apri">Apri dal testo</button><button type="button" class="bott" id="azzera">Torna all’esempio</button></div><p class="nota" id="salva-n" role="status"></p></div></details>
 </form>
 <div class="esiti"><section id="s-luogo"><h2 id="t-luogo"></h2><p id="p-luogo"></p><div id="luogo-t" class="griglia due2 q4"></div><p class="nota" id="pvgis-l"></p></section>
 <div id="e-calore" class="esiti" hidden>${TV.esiti}</div><div id="e-sole" class="esiti">
 <section><h2 id="t-cum"></h2><p id="p-cum"></p><div class="graf" id="g-cum"></div><div class="leg" id="l-cum"></div></section>
+<section id="s-storia"><h2 id="t-storia"></h2><p id="p-storia"></p><details><summary class="bott" style="display:inline-block">Mostra anno per anno</summary><div class="tab" style="margin-top:12px"><table class="stack" id="storia-t"></table></div></details><p class="nota" id="storia-n"></p></section>
+<section id="s-prest"><h2 id="t-prest"></h2><p id="p-prest"></p><div id="prest-t" class="griglia due2 q4"></div><p class="nota">Il rientro con il prestito conta anche gli interessi e le spese iniziali.</p></section>
 <section id="s-diag" hidden><h2 id="t-diag"></h2><p class="nota">Inserisci la produzione letta sull’inverter o sul contatore, in kWh. I mesi vuoti restano fuori dal confronto.</p><div class="mesi">${MESI.map((m, i) => `<label for="mis${i}"><span>${m}</span><span class="in"><input id="mis${i}" type="number" inputmode="decimal" min="0" step="1"></span></label>`).join('')}</div>
 <div class="griglia" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));padding:0">${campo('stringhe', 'Numero di stringhe', '', 'min="1" max="50" step="1"')}${campo('recupero', 'Quota della perdita recuperabile', '%', 'min="0" max="100" step="5"')}${campo('costoRec', 'Costo dell’intervento', '€', 'min="0" step="50"')}</div>
 <div class="graf" id="g-diag"></div><div class="leg"><span style="--c:var(--grigio)">Atteso</span><span style="--c:var(--s2)">Misurato</span></div><div id="segnali" class="griglia"></div><h3>Quale intervento rende di più</h3><p class="nota">Senza la manutenzione, che è uguale per tutti.</p><div class="tab"><table class="stack" id="t-int"></table></div></section>
 <section id="s-comp"><h2 id="t-comp"></h2><p id="p-comp"></p><div id="dimens" class="griglia due2"></div><div class="tab"><table id="comp-t"></table></div><p class="nota">Prezzi unitari IVA esclusa, da negozi in linea a dicembre 2026: correggili con quelli del tuo fornitore e il rientro si aggiorna. Il dimensionamento è preliminare: carichi di neve e vento, cortocircuito, terra e coordinamento delle protezioni li verifica il progettista.</p><div><button type="button" class="bott" id="copiacomp">Copia il computo</button> <button type="button" class="bott" id="pzreset">Ripristina i prezzi</button> <span class="nota" id="comp-n" role="status"></span></div></section>
 <section id="s-man"><h2 id="t-man"></h2><p id="p-man"></p><div class="tab"><table class="stack" id="man-t"></table></div></section>
+<section id="s-ori"><h2 id="t-ori"></h2><p id="p-ori"></p><div class="tab"><table class="stack" id="ori-t"></table></div></section>
 <section id="s-mod"><h2 id="t-mod"></h2><p id="p-mod"></p><div class="tab"><table class="stack" id="mod-t"></table></div><p class="nota" id="mod-n"></p></section>
 <section id="s-ott"><h2 id="t-ott"></h2><p id="p-ott"></p><div class="tab"><table class="stack" id="ott-t"></table></div><p class="nota" id="ott-n"></p></section>
 <section><h2 id="t-tec">Quale batteria conviene</h2><p id="p-tec"></p><div class="tab"><table class="stack" id="tec-t"></table></div><p class="nota">Il rientro della sola batteria confronta la sua spesa con il risparmio che aggiunge, detrazione compresa, dentro la sua vita utile. “Non rientra” vuol dire che si consuma prima di ripagarsi.</p></section>
@@ -1032,6 +1125,7 @@ ${campo('irpef', 'IRPEF che puoi ancora scalare', '€/anno', 'min="0" step="100
 ${TV.fonti(L)}
 <li>Ottimizzatori: recupero del 36% ${L('https://www.mdpi.com/1996-1073/16/2/970', 'misurato su 542 Tigo')}; con ombre leggere la stringa semplice rende uguale o di più (${L('https://www.pv-magazine.com/2024/12/06/string-inverters-best-for-partially-shaded-pv-systems-says-iea-pvps/', 'IEA PVPS 2024')}, ${L('https://www.solarquotes.com.au/blog/panel-optimisers-danish-study/', 'prova danese')}, ${L('https://digitalcollection.zhaw.ch/handle/11475/27169', 'ZHAW')}). Prezzi: ${L('https://www.mrwatt.eu/it/negozio/ottimizzatori-di-potenza-fotovoltaico/ottimizzatore-solaredge-s500b-500w-voc-125v.html', 'SolarEdge S500B')}, ${L('https://www.gssolar.eu/it/prodotti/ottimizzatore-tigo-ts4-o', 'Tigo TS4-A-O')}, ${L('https://www.greeneconomy.it/it/inverter/1092-solaredge-home-hub-se3680h-rwbmnbf54.html', 'inverter SolarEdge')}. Le ore di montaggio sono una stima mia.</li>
 <li>Bluetti: prezzi del negozio ufficiale (${L('https://it.bluettipower.eu/products/ep760-b500-backup-della-batteria-domestica', 'EP760')}, ${L('https://it.bluettipower.eu/products/bluetti-ep600-b500-backup-domestico', 'EP600')}) e di una ${L('https://en.techreviewer.de/bluetti-ep2000-flexibler-energiespeicher-fuer-unabhaengige-energieversorgung/', 'recensione')} per EP2000; resa e consumo dalla ${L('https://iqcom.cloud/user/pages/03.energy/02.bluetti/02.ep-series/03.ep600-b500/EP600%20Technical%20Specification%20V1.1.pdf', 'scheda EP600')}; CEI 0-21 dal ${L('https://bluetti.com/wp-content/uploads/2025/01/%E7%94%B5%E5%AD%90%E7%89%88-EP600-flyer-fr-V2.0-EU.pdf', 'volantino EP600')}. Ho letto per intero solo la scheda EP600; prezzi e volantino li conosco dai risultati di ricerca: chiedi un preventivo.</li>
+<li>Prestito, orizzonte, orientamento migliore e quota già recuperata: codice adattato da ${L('https://github.com/AntoG00/PVLab', 'PV Lab')} e ${L('https://github.com/archeido-srl/solariq', 'SolarIQ')}, con licenza ${L('https://polyformproject.org/licenses/noncommercial/1.0.0', 'PolyForm Noncommercial 1.0.0')}. Required Notice: Copyright 2026 Antonio Guida. Required Notice: Copyright Archeido S.r.l. (https://archeido.com). Questa pagina è solo per uso non commerciale. I prezzi storici sono medie approssimate: per il 2023 ARERA indica una ${L('https://www.arera.it/fileadmin/allegati/docs/24/62-2024-I-eel_-_integrazione.pdf', 'media di 0,388 €/kWh')}, quote fisse comprese, contro lo 0,301 usato qui.</li>
 <li>Ioni di sodio: resa, cicli e vita sono ipotesi mie, non dati misurati.</li></ul></div>
 <div><h3>Norme e prezzi al 28 dicembre 2026</h3><ul>
 <li>Minimo garantito 2026: 47,5 €/MWh (ARERA). I valori 2027 non erano ancora pubblicati.</li>
@@ -1148,14 +1242,17 @@ class GuidaSolare extends HTMLElement {
   }
   calcola() {
     const s = this.s, es = s.modo === 'esistente', luogo = this.luogo = A.leggi(trovaComune(s.comune)), kwp = this.val('kwp', 0, 200), cap = this.val('cap', 0, 60), ombre = this.val('ombre', 0, 90) / 100;
-    const chP = JSON.stringify([kwp, s.incl, s.az, ombre, s.resa, s.pvgis, s.pvgisKwp, s.comune, s.falde, s.falde !== 'una' && [s.incl2, s.az2, s.quota2]]);
+    const chP = JSON.stringify([kwp, s.incl, s.az, ombre, s.resa, s.pvgis, s.pvgisKwp, s.comune, s.falde, s.falde !== 'una' && [s.incl2, s.az2, s.quota2], LATI.map(x => s[x[0]])]);
     if (this.memo.chP !== chP) {
       const scala = s.pvgis && s.pvgisKwp ? kwp / s.pvgisKwp : 1;
       const q2 = s.falde === 'una' ? 0 : this.val('quota2', 5, 95) / 100, f1 = { kwp: kwp * (1 - q2), incl: this.val('incl', 0, 90), az: this.val('az', 0, 360) }, f2 = { kwp: kwp * q2, incl: this.val('incl2', 0, 90), az: this.val('az2', 0, 360) }, falde = q2 ? [f1, f2] : [f1];
       this.memo.pv = M.produzione(this.meteo, { falde, ombre, pvgisMesi: s.pvgis ? s.pvgis.map(x => x * scala) : null, resaAnnua: s.resa > 0 ? s.resa * (1 - ombre) : null }); this.memo.chP = chP;
       this.memo.b33 ||= M.produzione(this.meteo, { falde: [{ kwp: 1, incl: 33, az: 180 }] }).mesi; 
+      const prof = this.profilo = LATI.some(x => this.val(x[0]) > 0) ? [{ az: 45, h: 0 }, ...LATI.map(([k, , az]) => ({ az, h: this.val(k, 0, 80) })), { az: 315, h: 0 }] : null, kO = prof && falde.map(f => T3.fattoreOrizzonte(M, this.meteo, f, prof, luogo.lat, luogo.lon));
       const una = (f, o) => G.adatta(A, luogo, M.produzione(this.meteo, { falde: [f], ombre: o }), f.incl, f.az, this.memo.b33), calcolata = !s.pvgis && !(s.resa > 0), parti = q2 && kwp > 0 ? falde.map(f => una(f, ombre).ore) : null;
       if (calcolata) { if (parti) { const ore = parti[0].map((x, i) => x + parti[1][i]); this.memo.pv = { ...this.memo.pv, ore, mesi: M.perMese(ore), anno: M.somma(ore) }; } else this.memo.pv = una(f1, ombre); }
+      this.memo.orizz = 0;
+      if (kO) { const p0 = this.memo.pv, ore = parti && calcolata ? parti[0].map((x, i) => (parti[0][i] = x * kO[0][i]) + (parti[1][i] *= kO[1][i])) : p0.ore.map((x, i) => x * (q2 ? (1 - q2) * kO[0][i] + q2 * kO[1][i] : kO[0][i])), anno = M.somma(ore); this.memo.orizz = p0.anno > 0 ? 1 - anno / p0.anno : 0; this.memo.pv = { ...p0, ore, mesi: M.perMese(ore), anno }; }
       this.memo.mista = parti ? Q.stringaMista(parti[0], parti[1], 1 - q2, q2) : null;
     }
     const ideale = this.memo.pv, mista = s.falde === 'dueS' ? this.memo.mista : null, perdOrient = mista ? mista.perdita : 0, scalaPv = f => { const ore = ideale.ore.map(f); return { ...ideale, ore, mesi: M.perMese(ore), anno: M.somma(ore) }; };
@@ -1221,6 +1318,10 @@ class GuidaSolare extends HTMLElement {
       if (!es) { sens.push(['Produzione ±10%', conPv(1.1, 1), conPv(.9, 1)], ['Consumi di casa ±20%', conPv(1, 1.2), conPv(1, .8)]); const man = k => M.valuta({ ...comune, consumi: L0, consumiDopo: R.L, prima: {}, dopo: { pv: pvN.ore, batteria: bat }, costi: { totale: C0, contributo, ...spM(k), sostBatteria: costoB(bat) } }).rientro; sens.push(['Manutenzione e inverter ±50%', man(.5), man(1.5)]); }
       const w = x => (x[2] ?? 26) - (x[1] ?? 26); R.sens = sens.sort((a, b) => w(b) - w(a));
     } else R.sens = null;
+    /* prestito: gli stessi flussi, con le rate */
+    R.prest = R.v.investimento > 0 && this.val('prestito') > 0 ? (() => { const x = T3.conPrestito({ flussi: R.v.flussi, importo: this.val('prestito'), tan: this.val('tan', 0, 30) / 100, anni: Math.max(1, Math.round(this.val('durataP', 1, 20))), spese: this.val('speseP', 0, 1e5) }); return { ...x, rientro: M.rientro(x.conInteressi), van: M.van(.03, x.propri) }; })() : null;
+    /* impianto esistente: quanto ha gia' reso ai prezzi veri degli anni passati */
+    R.storia = null; if (es && kwp > 0 && this.val('anno', 1995, 2027) <= oggi) { const x = M.simula(R.pvBase, L0, null), auto = M.somma(R.pvBase) - x.immissione, g = new Date(), o = { da: Math.min(oggi, this.val('anno', 1995, 2027)), oggi, fine: (g - new Date(oggi, 0, 1)) / 315576e5, auto, imm: x.immissione, prezzi: { acquisto: x.prelievo > 0 && s.prezzoModo === 'fasce' ? (this.val('f1') + this.val('f23')) / 2 : prezzi.acquisto, vendita: prezzi.vendita }, ssp: s.ssp && prezzi.acquisto > 0 ? this.val('sspVal') / prezzi.acquisto : null, spesa: this.val('spesaAll', 0, 1e6), aliquota: this.val('detrAll', 0, 110) / 100, incassi: this.val('incassiAll'), spese: this.val('speseAll') }; R.storia = { ...T3.giaRecuperato(o), da: o.da, basso: T3.giaRecuperato({ ...o, k: .8 }), alto: T3.giaRecuperato({ ...o, k: 1.2 }), spesa: o.spesa }; }
     R.serie = M.simula(R.v.dopo.pv > 0 ? (es && (s.interv === 'recupero' || s.interv === 'tutto') && R.persa > 0 ? R.pvBase.map(x => x * R.v.dopo.pv / M.somma(R.pvBase)) : R.pvBase) : new Float64Array(M.ORE), R.L, usaB ? bat : null, { serie: true }).serie;
     R.valMarg = null;
     /* quanto vale oggi un kWh in piu' prodotto: serve a confrontare i moduli */
@@ -1272,7 +1373,7 @@ class GuidaSolare extends HTMLElement {
     T('t-cum', zero ? 'Nessuna spesa da recuperare' : v.rientro == null ? 'La spesa non si recupera in 25 anni' : `${[8, 11].includes(Math.ceil(v.rientro)) ? 'Dall’' : 'Dal '}${Math.ceil(v.rientro)}° anno guadagni`);
     const det = v.detrazioneAnnua;
     T('p-cum', `Ogni anno contano ${eur(v.risparmioAnno1)} di bolletta in meno${det > 0 ? ` e, per 10 anni, ${eur(det)} di detrazione` : ''}.` + (v.detrazionePersa > 1 ? ` Perdi ${eur(v.detrazionePersa)} di detrazione perché l’IRPEF non basta.` : '') + (v.vitaBatteria && v.vitaBatteria < 25 && R.usaB && R.bat ? ` Nel conto c’è anche una nuova batteria ogni ${v.vitaBatteria} anni.` : '') + (v.rientro > 0 && v.rientroStabile !== v.rientro ? (v.rientroStabile == null ? ' Attenzione: ricomprando la batteria il saldo torna sotto zero e a 25 anni sei in perdita.' : ` Attenzione: una sostituzione riporta il saldo sotto zero; il pareggio definitivo arriva dopo ${anniT(v.rientroStabile)}.`) : ''));
-    this.computoVista(); this.manVista(); this.modVista(); this.altVista();
+    this.computoVista(); this.manVista(); this.modVista(); this.altVista(); this.terziVista();
     /* tecnologie */
     const righe = R.tec.map(x => {
       const no = x.k === 'no'; if (no && R.es) return '';
@@ -1299,6 +1400,37 @@ class GuidaSolare extends HTMLElement {
       $('t-int').innerHTML = '<thead><tr><th>Intervento</th><th>Spesa</th><th>Risparmio l’anno</th><th>Rientro</th></tr></thead><tbody>' + R.interventi.slice().sort((a, b) => (a.v.rientro ?? 99) - (b.v.rientro ?? 99) || b.v.risparmioAnno1 - a.v.risparmioAnno1).map(({ t, v: w }) => `<tr class="${t === s.interv ? 'scelta' : ''}"><td>${nomi[t]}</td><td data-l="Spesa">${eur(w.investimento)}</td><td data-l="Risparmio l’anno">${eur(w.risparmioAnno1)}</td><td data-l="Rientro">${w.risparmioAnno1 < 1 ? '–' : w.investimento <= 0 ? 'subito' : anniT(w.rientro)}</td></tr>`).join('') + '</tbody>';
     }
     this.grafici();
+  }
+  terziVista() {
+    const R = this.ris, s = this.s, $ = id => this.$(id), T = (id, t) => $(id).textContent = t, g = R.storia, p = R.prest, riq = (b, t) => `<div class="segn"><b>${b}</b><span>${t}</span></div>`;
+    $('s-storia').hidden = !g; $('s-prest').hidden = !p; $('s-ori').hidden = R.es || !(this.val('kwp') > 0);
+    if (g) {
+      const forb = `${eur(g.basso.bolletta)} e ${eur(g.alto.bolletta)}`;
+      T('t-storia', g.quota == null ? `Dal ${g.da} l’impianto ti ha già reso circa ${eur(g.bolletta)}` : g.quota >= 1 ? `L’impianto si è già ripagato${g.pari ? `, nel ${g.pari}` : ''}` : `Hai già recuperato il ${n0.format(g.quota * 100)}% della spesa`);
+      T('p-storia', g.quota == null ? `Tra ${forb}, secondo i prezzi medi di quegli anni. Se scrivi quanto è costato, ti dico quanta spesa hai già recuperato.` : `${eur(g.avuto)} su ${eur(g.spesa)}. ${g.manca > 0 ? `Mancano ${eur(g.manca)}: ${g.futuro ? `ai prezzi di oggi li recuperi nel ${g.futuro}.` : 'ai prezzi di oggi servono più di 25 anni.'}` : 'Da qui in poi è guadagno.'} In bolletta hai risparmiato tra ${forb}.`);
+      const pr = y => T3.STORICO[Math.max(2015, y)] || [R.prezzi.acquisto, R.prezzi.vendita];
+      $('storia-t').innerHTML = '<thead><tr><th>Anno</th><th>Prezzo dell’energia</th><th>Risparmio</th><th>Detrazione</th>' + (g.spesa > 0 ? '<th>Saldo</th>' : '') + '</tr></thead><tbody>' + g.anni.slice(-12).map(a => `<tr class="${a.y === g.pari ? 'scelta' : ''}"><td>${a.y}</td><td data-l="Prezzo dell’energia">${n3.format(pr(a.y)[0])} €/kWh</td><td data-l="Risparmio">${eur(a.b)}</td><td data-l="Detrazione">${eur(a.d)}</td>${g.spesa > 0 ? `<td data-l="Saldo">${a.cum < 0 ? '−' : ''}${eur(Math.abs(a.cum))}</td>` : ''}</tr>`).join('') + '</tbody>';
+      T('storia-n', `Prezzi medi annui approssimati, raccolti da SolarIQ${g.da < 2015 ? '; prima del 2015 uso quelli del 2015' : ''}. Suppongo gli stessi consumi di oggi, nessuna batteria e metà del primo anno. ${this.val('incassiAll') || this.val('speseAll') ? 'Incentivi e manutenzione passati sono divisi in parti uguali tra gli anni. ' : ''}${s.ssp ? 'Lo scambio sul posto è compreso.' : 'Se avevi lo scambio sul posto, attivalo in “Detrazione e scambio sul posto”: il risultato migliora.'}`);
+    }
+    if (p) {
+      T('t-prest', p.rientro == null ? 'Con il prestito non rientri in 25 anni' : `Con il prestito rientri in ${n1.format(p.rientro)} anni${R.v.rientro != null && p.rientro > R.v.rientro + .05 ? `, non ${n1.format(R.v.rientro)}` : ''}`);
+      T('p-prest', p.anniSotto ? `Per ${p.anniSotto} ${p.anniSotto === 1 ? 'anno' : 'anni'} le rate superano quello che l’impianto ti fa risparmiare: nell’anno peggiore aggiungi ${eur(-p.peggiore)} di tasca tua.` : 'Ogni anno il risparmio copre le rate: non aggiungi soldi di tasca tua.');
+      $('prest-t').innerHTML = [[`${n2.format(p.rata)} €`, `al mese per ${n0.format(Math.round(this.val('durataP', 1, 20)))} anni`], [p.taeg == null ? '–' : `${n2.format(p.taeg * 100)}%`, 'TAEG, spese iniziali comprese'], [eur(p.totInteressi), 'interessi in tutto'], [(p.van < 0 ? '−' : '') + eur(Math.abs(p.van)), 'guadagno in 25 anni, attualizzato al 3%']].map(([a, b]) => riq(a, b)).join('');
+    }
+    if (!$('s-ori').hidden) this.orientamento();
+  }
+  /* La ricerca prova una sessantina di tetti: parte dopo il resto e resta in memoria per comune. */
+  orientamento() {
+    const l = this.luogo, incl = this.val('incl', 0, 90), ch = JSON.stringify([l.id, LATI.map(x => this.s[x[0]])]), $ = id => this.$(id), T = (id, t) => $(id).textContent = t;
+    const resa = (i, a) => { const p = G.adatta(A, l, M.produzione(this.meteo, { falde: [{ kwp: 1, incl: i, az: a }] }), i, a, this.memo.b33); if (!this.profilo) return p.anno; const k = T3.fattoreOrizzonte(M, this.meteo, { incl: i, az: a }, this.profilo, l.lat, l.lon); return p.ore.reduce((t, x, j) => t + x * k[j], 0); };
+    const mostra = () => {
+      const m = this.memo.ori, az = this.val('az', 0, 360), mia = resa(incl, az), q = mia / m.resa, nome = a => ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ovest', 'ovest', 'nord-ovest'][Math.round(a / 45) % 8];
+      T('t-ori', `La tua falda rende il ${n0.format(Math.min(1, q) * 100)}% della migliore possibile`);
+      T('p-ori', `A ${nomeC(l)} il massimo si ottiene con ${n0.format(m.incl)} gradi verso ${nome(m.az)}: ${n0.format(m.resa)} kWh l’anno per ogni kWp. La tua ne fa ${n0.format(mia)}. ${this.memo.orizz > .002 ? `Gli ostacoli all’orizzonte ti tolgono il ${n1.format(this.memo.orizz * 100)}%: gli ottimizzatori non lo recuperano, perché coprono tutti i moduli insieme. ` : ''}${q > .93 ? 'Non vale la pena spendere in strutture per cambiare inclinazione.' : 'Se hai una falda migliore, usala per prima.'}`);
+      $('ori-t').innerHTML = `<thead><tr><th>Se la falda guarda a (${n0.format(incl)} gradi)</th><th>Resa l’anno</th><th>Rispetto alla migliore</th></tr></thead><tbody>` + [90, 135, 180, 225, 270, 0].map(a => { const r = resa(incl, a); return `<tr class="${Math.abs(((az - a + 540) % 360) - 180) < 22.5 ? 'scelta' : ''}"><td>${nome(a)[0].toUpperCase() + nome(a).slice(1)}</td><td data-l="Resa l’anno">${n0.format(r)} kWh/kWp</td><td data-l="Rispetto alla migliore">${n0.format(r / m.resa * 100)}%</td></tr>`; }).join('') + '</tbody>';
+    };
+    clearTimeout(this.oriT); const vis = JSON.stringify([ch, incl, this.s.az]); if (this.memo.vis === vis) return;
+    this.oriT = setTimeout(() => { if (this.memo.oriCh !== ch) { this.memo.ori = T3.orientamentoMigliore(resa); this.memo.oriCh = ch; } mostra(); this.memo.vis = vis; }, 250);
   }
   altVista() {
     const R = this.ris, s = this.s, $ = id => this.$(id), T = (id, t) => $(id).textContent = t, si = x => x == null ? '<span class="no">non rientra</span>' : x <= 0 ? '<span class="si">subito</span>' : `<span class="si">${anniT(x)}</span>`, segno = x => (x > 0 ? '+' : x < 0 ? '−' : '') + n0.format(Math.abs(x));

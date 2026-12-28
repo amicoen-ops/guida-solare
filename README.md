@@ -9,6 +9,8 @@ Una pagina web in italiano che risponde a una domanda: **se investo X, in quanto
 - Resa per comune, tarata su PVGIS, con una o due falde
 - Computo dei costi: moduli, staffe, morsetti, cavi, protezioni, ore uomo
 - Batterie a confronto: LFP, NMC, al sale, ioni di sodio, Bluetti
+- Prestito con rata e TAEG, ostacoli all'orizzonte, orientamento migliore
+- Quota già recuperata di un impianto esistente
 - Ottimizzatori Tigo e SolarEdge secondo le ombre
 - Manutenzione, usura dell'inverter, grandine e danni
 - Dispersioni della casa e riscaldamento: gas, pompa di calore, pellet, legna, solare termico
@@ -33,6 +35,16 @@ cd guida-solare && python3 costruisci.py
 ```bash
 cd guida-solare && node --test test/*.test.js
 ```
+
+## Licenza e uso
+
+**Solo uso non commerciale.** `guida-solare/src/terzi.js`, e quindi anche `guida-solare.html` che lo contiene, usa codice adattato da due progetti con licenza [PolyForm Noncommercial 1.0.0](licenze/PolyForm-Noncommercial-1.0.0.md) (<https://polyformproject.org/licenses/noncommercial/1.0.0>):
+
+Required Notice: Copyright Archeido S.r.l. (https://archeido.com)
+
+Required Notice: Copyright 2026 Antonio Guida
+
+Progetti di origine: [SolarIQ](https://github.com/archeido-srl/solariq) e [PV Lab](https://github.com/AntoG00/PVLab). Chi riceve una copia deve ricevere anche questi avvisi. Per preventivi o valutazioni a pagamento serve il permesso scritto dei due autori.
 
 ## Limiti
 
