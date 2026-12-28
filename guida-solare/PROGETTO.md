@@ -17,12 +17,13 @@
 - `src/luogo.js`: comune dall'indirizzo, sole tarato su PVGIS, temperatura di progetto, neve, confronto moduli
 - `src/alternative.js`: ottimizzatori, falde diverse sulla stessa stringa, sistemi Bluetti
 - `src/terzi.js`: prestito, orizzonte, orientamento e quota già recuperata, adattati da PV Lab e SolarIQ (PolyForm Noncommercial, solo uso non commerciale)
+- `src/prezzi.js`: prezzo dell'elettricità 1995-2026, proiezione a 25 anni, ipotesi di tassa futura
 - `src/riscaldamento.js`, `src/interfaccia-termica.js`: dispersioni, generatori, solare termico, isolamento, Conto Termico
 - `src/interfaccia.js`: elemento `<guida-solare>`; il punto di aggancio è `collega({consumiOre, misuratiMesi})`
 - `dati/dati.json`: anno solare PVGIS (45 N, 8 E) e profili orari ARERA 2025
 - `dati/comuni.json`: 7.896 comuni; si ricrea con `dati/estrai_comuni.py` e poi `dati/tara_pvgis.js`
 - `dati/fonti/pvgis_it_yield.csv`: 527 punti PVGIS 5.3 (Kaleb Kassa, licenza MIT; dati © Unione europea)
-- `costruisci.py`: rigenera la pagina. Test: `node --test test/*.test.js` (91)
+- `costruisci.py`: rigenera la pagina. Test: `node --test test/*.test.js` (102)
 
 **Consegne**
 1. Ottimizzazione: autoconsumo, batterie a confronto, diagnosi, rientro. **Fatta.**
@@ -37,9 +38,11 @@
 - Resa per comune: errore mediano 2,4% togliendo un punto PVGIS alla volta (90% dei punti entro 10,5%). Pisa, quattro orientamenti: da -4,3% a -8,5% rispetto a PVGIS. Otto città: scarto medio 2,3%, Napoli circa -7%.
 - Dispersioni: conto a mano, trasmittanze UNI/TR 11552, tre prove del metodo f-chart. Nessun confronto con una casa vera.
 
-**Scelte.** L'indirizzo non viene salvato né inviato. Manutenzione: nel rientro dell'impianto nuovo; su quello esistente è mostrata a parte, perché si paga anche senza l'intervento (casella per caricarla). Biomassa: niente Conto Termico se si toglie metano o GPL.
+- Prezzi futuri: prova all'indietro dal 2008, 2010, 2012, 2015 e 2018. La tendenza è rimasta sotto i prezzi veri dell'11-18%, il prezzo fermo del 23-33%. I cinque anni di partenza si sovrappongono: non sono prove indipendenti.
 
-**Da aggiornare a gennaio 2027.** PVGIS, fuori servizio fino al 3 gennaio secondo l'utente: rifare il controllo sui comuni. Legge di bilancio (detrazione 36% o 50%), prezzo minimo garantito e tariffe 2027.
+**Scelte.** Prezzo dell'energia: il conto parte dalla crescita 1995-2026, perché il 4° trimestre 2026 è un picco (+37% sul 3°); prezzo fermo, solo inflazione, futuri bassi e alti restano sempre in tabella. Energia ceduta ferma al prezzo di oggi. Tassa futura spenta, ma il suo effetto è sempre scritto. L'indirizzo non viene salvato né inviato. Manutenzione: nel rientro dell'impianto nuovo; su quello esistente è mostrata a parte, perché si paga anche senza l'intervento (casella per caricarla). Biomassa: niente Conto Termico se si toglie metano o GPL.
+
+**Da aggiornare a gennaio 2027.** PVGIS, fuori servizio fino al 3 gennaio secondo l'utente: rifare il controllo sui comuni. Legge di bilancio (detrazione 36% o 50%), prezzo minimo garantito e tariffe 2027, prezzo ARERA del 1° trimestre 2027 in `src/prezzi.js`.
 
 **Dati deboli.** Batteria al sale (costo da fonti vecchie, consumo da uno studio simulato), ioni di sodio (ipotesi), costi unitari del fotovoltaico, prezzi dei moduli Jinko e REC, caldaie a pellet e a legna, finestre, piccoli guasti, prezzo del GPL. Per Bluetti: resa, consumo a vuoto e profondità di scarica letti nella scheda EP600; prezzi solo dai risultati di ricerca; certificato CEI 0-21 di EP760 ed EP2000 non trovato. Per gli ottimizzatori: un solo valore medio di recupero, le ombre vere cambiano da tetto a tetto. La lettura della curva di carico del distributore è provata solo su file costruiti da me.
 

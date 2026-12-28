@@ -80,7 +80,7 @@ function calcola({ s, vista, luogo: c, M, G, A, R, L0, prezzi, fisco, bat, costo
   if (s.cSotto === 'cantina' || s.cSotto === 'aperto') iso('pav', 'Isolare sotto il pavimento, 10 cm', el('Pavimento').a, 'uPav', piu(e.uPav, 10), x('ePav')); iso('fin', 'Finestre con triplo vetro', e.finestre, 'uFin', 1, x('eFin'), { g: C.FINESTRE.triplo.g });
   I.sort((a, b) => (a.rientro ?? 99) - (b.rientro ?? 99));
   const tutto = C.fabbisogno({ ...e, uMuro: Math.min(e.uMuro, piu(e.uMuro, 12)), uTetto: Math.min(e.uTetto, piu(e.uTetto, 16)), uFin: Math.min(e.uFin, 1), g: Math.min(e.g, .5) }, c, te);
-  return { bioOk, e, V, fab, acs, Qa, Q, k, reale, stimato, risc, oggi, prima, cambio, P, P0, te, S, scelta, I, tutto, sol, area, vol, risS, eta, tAcqua, scop, insieme };
+  return { bioOk, e, V, fab, acs, Qa, Q, k, reale, stimato, risc, oggi, prima, cambio, P, P0, te, S, scelta, I, tutto, sol, area, vol, risS, eta, tAcqua, scop, insieme, pdcOre: hp.ore };
 }
 
 function mostra(v, r, F) {

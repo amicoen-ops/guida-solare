@@ -196,6 +196,19 @@
     return r;
   }
 
+  /* Potenza che serve per l'autosufficienza. pv1: produzione oraria di 1 kWp; batteria: capacita' nominale -> oggetto batteria o null.
+     pareggio: in un anno produci quanto consumi. isola: la rete da' al massimo 1 - soglia del consumo; null se non basta nemmeno il limite. */
+  function autosufficienza({ pv1, consumi: L, batteria, capacita = [], soglia = .99, limite = 60 }) {
+    const resa = somma(pv1), anno = somma(L), pareggio = resa > 0 ? anno / resa : null, copre = (k, b) => simula(pv1.map(x => x * k), L, b).autosufficienza;
+    const isola = capacita.map(cap => {
+      const b = batteria(cap); if (!(resa > 0)) return { cap, kwp: null };
+      let lo = pareggio, hi = pareggio * limite; if (copre(hi, b) < soglia) return { cap, kwp: null };
+      while (hi / lo > 1.01) { const m = Math.sqrt(lo * hi); if (copre(m, b) >= soglia) hi = m; else lo = m; }
+      return { cap, kwp: hi };
+    });
+    return { pareggio, isola, consumo: anno };
+  }
+
   /* ---------- Economia ---------- */
   function van(tasso, flussi) { return flussi.reduce((s, x, t) => s + x / Math.pow(1 + tasso, t), 0); }
   function tir(flussi) {
@@ -245,19 +258,24 @@
       return { prelievo: mix('prelievo'), immissione: mix('immissione'), pv: mix('pv'), prelF: [0, 1, 2, 3].map(mixF) };
     };
     const pImm = t => (prezzi.anniSsp > 0 && t <= prezzi.anniSsp ? prezzi.ssp : prezzi.vendita * (1 - (fisco.irpefVendita || 0)));
-    const bolletta = (P, t) => { const e = anno(P, t); return costoEnergia(e, prezzi) - e.immissione * pImm(t); };
     const crescita = t => Math.pow(1 + (prezzi.aumento || 0), t - 1);
+    /* curva(t): di quanto cambia il prezzo che paghi nell'anno t rispetto a oggi; con la curva l'energia ceduta resta al prezzo di oggi. inflazione: su manutenzione e ricambi.
+       tassa: { kwh, da }: €/kWh sull'energia autoconsumata in piu', dall'anno "da" del conto. */
+    const kA = prezzi.curva || crescita, kV = prezzi.curva ? () => 1 : crescita, infl = t => Math.pow(1 + (prezzi.inflazione || 0), t - 1), tassa = prezzi.tassa && prezzi.tassa.kwh > 0 ? prezzi.tassa : null;
     const C0 = Math.max(0, costi.totale - (costi.contributo || 0)), detraibile = Math.min(C0, fisco.tetto ?? 96000) * (fisco.aliquota || 0);
     const rata = Math.min(detraibile / 10, fisco.irpefDisponibile ?? Infinity);
     const flussi = [-C0], dettaglio = [], vita = P1.vita === Infinity ? null : Math.max(1, Math.round(P1.vita));
     for (let t = 1; t <= anni; t++) {
-      const risparmio = (bolletta(P0, t) - bolletta(P1, t)) * crescita(t) * (o.fattore ?? 1), detr = t <= 10 ? rata : 0;
+      const e0 = anno(P0, t), e1 = anno(P1, t), a0 = costoEnergia(e0, prezzi), a1 = costoEnergia(e1, prezzi), k = o.fattore ?? 1, senza = a0 * kA(t) - e0.immissione * pImm(t) * kV(t);
+      const risparmio = (senza - a1 * kA(t) + e1.immissione * pImm(t) * kV(t)) * k, detr = t <= 10 ? rata : 0;
+      const imposta = tassa && t >= tassa.da ? Math.max(0, (e1.pv - e1.immissione) - (e0.pv - e0.immissione)) * tassa.kwh : 0;
       let sost = 0;
       if (vita && t % vita === 0 && t < anni) sost += (costi.sostBatteria ?? 0);
       if ((costi.inverterAnni || [costi.inverterAnno]).includes(t) && t < anni) sost += costi.inverter || 0;
-      const man = typeof costi.manutenzione === 'function' ? costi.manutenzione(t) : costi.manutenzione || 0;
-      const f = risparmio + detr - man - sost;
-      flussi.push(f); dettaglio.push({ anno: t, risparmio, detrazione: detr, manutenzione: man, sostituzioni: sost, flusso: f });
+      sost *= infl(t);
+      const man = (typeof costi.manutenzione === 'function' ? costi.manutenzione(t) : costi.manutenzione || 0) * infl(t);
+      const f = risparmio + detr - man - sost - imposta, acquistoBase = (a0 - a1) * k;
+      flussi.push(f); dettaglio.push({ anno: t, risparmio, detrazione: detr, manutenzione: man, sostituzioni: sost, tassa: imposta, senza, con: senza - risparmio, acquistoBase, altro: f - acquistoBase * kA(t), flusso: f });
     }
     let cum = 0;
     return {
@@ -347,5 +365,5 @@
   }
 
   return { ORE, GIORNI, BATTERIE, PVGIS_ORIZZ, calendario, utcDi, somma, perMese, b64u16, caricaMeteo, posizioneSole, cosIncidenza, irraggiamentoIsotropo, diffusaHayDavies, iamDiretta, iamDiffusa,
-    temperaturaCella, potenzaHuld, potenzaLineare, perditeComposte, produzioneUtc, produzione, consumi, spostaCarichi, simula, vitaBatteria, van, tir, rientro, rientroStabile, valuta, lcoe, diagnosi, leggiPvgis, leggiConsumi };
+    temperaturaCella, potenzaHuld, potenzaLineare, perditeComposte, produzioneUtc, produzione, consumi, spostaCarichi, simula, autosufficienza, vitaBatteria, van, tir, rientro, rientroStabile, valuta, lcoe, diagnosi, leggiPvgis, leggiConsumi };
 });

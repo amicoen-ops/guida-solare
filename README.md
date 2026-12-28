@@ -15,6 +15,9 @@ Per usarla senza rete, scarica `guida-solare/guida-solare.html` e aprila con un 
 - Pannelli dalle schede tecniche dei produttori: misure, potenza, tensioni e correnti
 - Computo dei costi: moduli, staffe, morsetti, cavi, protezioni, ore uomo
 - Batterie a confronto: LFP, NMC, al sale, ioni di sodio, Bluetti
+- Prezzo dell'elettricità dal 1995 e proiezione a 25 anni, con il rientro per ogni ipotesi
+- Spesa per l'energia con e senza impianto, tutti i costi compresi, anche con una tassa futura ipotetica
+- Superficie di pannelli e batteria per una casa autosufficiente
 - Prestito con rata e TAEG, ostacoli all'orizzonte, orientamento migliore
 - Quota già recuperata di un impianto esistente
 - Ottimizzatori Tigo e SolarEdge secondo le ombre
