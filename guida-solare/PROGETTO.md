@@ -1,0 +1,37 @@
+# Guida solare: nota di progetto (28 dicembre 2026)
+
+**Scopo.** Studio, progettazione e ottimizzazione energetica di impianti solari nuovi ed esistenti. Risposta sempre in vista: con un investimento X, in quanto tempo si rientra al costo dell'energia di oggi.
+
+**Strada scelta.** Una pagina web unica, che funziona senza rete e in futuro può diventare un pannello di Home Assistant. Scartate: foglio di calcolo (scomodo a passo orario) e integrazione diretta (richiede subito un'installazione).
+
+**Struttura**
+- `guida-solare.html`: la pagina pronta, da aprire con un doppio clic
+- `src/motore.js`: calcoli, senza pagina, rete o Home Assistant
+- `src/computo.js`: materiali, protezioni, cavi, ore uomo, manutenzione e usura
+- `src/luogo.js`: comune dall'indirizzo, sole tarato su PVGIS, temperatura di progetto, neve, confronto moduli
+- `src/alternative.js`: ottimizzatori, falde diverse sulla stessa stringa, sistemi Bluetti
+- `src/riscaldamento.js`, `src/interfaccia-termica.js`: dispersioni, generatori, solare termico, isolamento, Conto Termico
+- `src/interfaccia.js`: elemento `<guida-solare>`; il punto di aggancio è `collega({consumiOre, misuratiMesi})`
+- `dati/dati.json`: anno solare PVGIS (45 N, 8 E) e profili orari ARERA 2025
+- `dati/comuni.json`: 7.896 comuni; si ricrea con `dati/estrai_comuni.py` e poi `dati/tara_pvgis.js`
+- `dati/fonti/pvgis_it_yield.csv`: 527 punti PVGIS 5.3 (Kaleb Kassa, licenza MIT; dati © Unione europea)
+- `costruisci.py`: rigenera la pagina. Test: `node --test test/*.test.js` (47)
+
+**Consegne**
+1. Ottimizzazione: autoconsumo, batterie a confronto, diagnosi, rientro. **Fatta.**
+2. Progettazione: computo, stringhe e cavi, manutenzione, luogo, moduli, ottimizzatori, Bluetti, riscaldamento e dispersioni **fatti**. Mancano auto elettrica e sostituzione dei componenti.
+3. Manuale del corso corretto e aggiornato, checklist stampabili, normativa.
+
+**Verifiche**
+- Producibilità: uguale a PVGIS sul piano orizzontale; entro 0,6% da pvlib su 8 orientamenti.
+- Batteria: stesso prelievo dell'ottimo di programmazione lineare su 8760 ore, per 4 tecnologie.
+- Autoconsumo: alcuni punti sopra uno studio tedesco (HTW 2014). Differenza attesa per sole e consumi italiani, ma non confermata su case italiane.
+
+- Resa per comune: errore mediano 2,4% togliendo un punto PVGIS alla volta (90% dei punti entro 10,5%). Pisa, quattro orientamenti: da -4,3% a -8,5% rispetto a PVGIS. Otto città: scarto medio 2,3%, Napoli circa -7%.
+- Dispersioni: conto a mano, trasmittanze UNI/TR 11552, tre prove del metodo f-chart. Nessun confronto con una casa vera.
+
+**Scelte.** L'indirizzo non viene salvato né inviato. Manutenzione: nel rientro dell'impianto nuovo; su quello esistente è mostrata a parte, perché si paga anche senza l'intervento (casella per caricarla). Biomassa: niente Conto Termico se si toglie metano o GPL.
+
+**Da aggiornare a gennaio 2027.** PVGIS, fuori servizio fino al 3 gennaio secondo l'utente: rifare il controllo sui comuni. Legge di bilancio (detrazione 36% o 50%), prezzo minimo garantito e tariffe 2027.
+
+**Dati deboli.** Batteria al sale (costo da fonti vecchie, consumo da uno studio simulato), ioni di sodio (ipotesi), costi unitari del fotovoltaico, prezzi dei moduli Jinko e REC, caldaie a pellet e a legna, finestre, piccoli guasti, prezzo del GPL. Per Bluetti: prezzi e resa letti dai risultati di ricerca, certificato CEI 0-21 di EP760 ed EP2000 non trovato. Per gli ottimizzatori: un solo valore medio di recupero, le ombre vere cambiano da tetto a tetto. La lettura della curva di carico del distributore è provata solo su file costruiti da me.

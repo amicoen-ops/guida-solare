@@ -1,0 +1,6 @@
+# Documenti con riferimenti personali o identificativi di Drive: restano fuori
+inventario.md
+mappa-contenuti.md
+__pycache__/
+node_modules/
+.DS_Store

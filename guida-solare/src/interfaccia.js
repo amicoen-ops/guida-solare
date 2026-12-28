@@ -1,0 +1,536 @@
+/* Guida solare: interfaccia. Un solo elemento <guida-solare>, che oggi vive in una pagina
+   e domani puo' essere registrato come pannello di Home Assistant senza cambiare i calcoli. */
+{
+const M = window.MotoreSolare, K = window.ComputoSolare, DATI = window.DATI_SOLARE, G = window.LuogoSolare, A = G.carica(window.COMUNI_SOLARE), TV = window.TermicaVista, Q = window.AlternativeSolare;
+const n0 = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 0, useGrouping: 'always' }), n1 = new Intl.NumberFormat('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 }), n3 = new Intl.NumberFormat('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+const eur = x => n0.format(Math.round(x)) + '\u00a0€', pct = x => n0.format(x * 100) + '%', kwh = x => n0.format(x) + '\u00a0kWh';
+const anniT = x => x == null ? 'non rientra' : n1.format(x) + '\u00a0anni';
+const MESI = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
+const CHIAVE = 'guida-solare-v1';
+const FISCO = {
+  p26: ['Spesa 2026, prima casa: 50%', .5], a26: ['Spesa 2026, altri immobili: 36%', .36],
+  p27: ['Spesa 2027, prima casa, legge oggi in vigore: 36%', .36], a27: ['Spesa 2027, altri immobili, legge oggi in vigore: 30%', .30],
+  p27b: ['Spesa 2027, prima casa, se passa la legge di bilancio: 50%', .5], no: ['Nessuna detrazione', 0]
+};
+const BASE = {
+  modo: 'nuovo', regione: 'Piemonte', contratto: '3 kW', annuo: 3500, sposta: 0,
+  kwp: 4.5, incl: 25, az: 180, ombre: 0, falde: 'una', incl2: 25, az2: 270, quota2: 50, ottim: 'no', nOmbra: '', recOmbre: 36, contributo: 0, resa: '', anno: 2018, tec: 'lfp', cap: 5, resaB: '', vuotoB: '', cicliB: '', anniB: '',
+  costoModo: 'computo', tetto: 'tegole', fasi: '0', wp: 450, file: '', passo: '', lDc: 15, lAc: 15, ore: '', costoOra: 28, ricarico: 27.6, voc: '', vmp: '', isc: '', imp: '', bVoc: '', gP: '', pInv: '', vMax: '', mpptMin: '', mpptMax: '', pz: {},
+  comune: 'Torino|TO', area: '', eurKwp: 1400, eurKwhB: '', preventivo: '', inverter: 1500, vitaInv: 13, annoInv: '', visita: 150, ogni: '', lavaggio: 8, lavaggi: 1, danni: 'polizza', polizza: 150, manTot: '', manConta: false,
+  prezzoModo: 'unico', acquisto: 0.382, f1: 0.379, f23: 0.383, vendita: 0.0475, aumento: 0,
+  fisco: 'p27', irpef: 2000, irpefV: 23, ssp: false, sspVal: 0.15, sspAnno: 2033,
+  misurati: Array(12).fill(''), stringhe: 1, interv: 'batteria', costoRec: 400, recupero: 60, pvgis: null, pvgisKwp: null, ...TV.base
+};
+const trovaComune = k => { const [n, p] = String(k).split('|'); return A.nomi.findIndex((x, i) => x === n && A.prov[i] === p); };
+const nomeC = c => `${c.nome} (${c.prov})`, REG = r => Object.keys(DATI.profili).find(k => k === r || r.startsWith(k)) || null;
+const campo = (id, et, un, att = '', aiuto = '') => `<label for="${id}"><span>${et}</span><span class="in"><input id="${id}" type="number" inputmode="decimal" ${att}><i>${un}</i></span>${aiuto ? `<small>${aiuto}</small>` : ''}</label>`;
+const scelta = (id, et, op, aiuto = '') => `<label for="${id}"><span>${et}</span><select id="${id}">${op.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>${aiuto ? `<small id="${id}-n">${aiuto}</small>` : ''}</label>`;
+const L = (u, t) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
+
+const STILE = `
+:host{display:block;--bg:light-dark(#fff,#14130f);--ink:light-dark(#17150d,#f3f0e4);--ink2:light-dark(#5c5747,#b4ae9b);--sole:light-dark(#ffd21f,#3b3000);--soleInk:light-dark(#17150d,#ffe684);--pan:light-dark(#fff8dc,#1f1d16);--riga:light-dark(#e4dcc0,#3a3628);
+--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);--grigio:light-dark(#b9b3a1,#6d6858);--bene:light-dark(#00691a,#5ed477);--male:light-dark(#b3261e,#ff8f86);
+background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}h1,h2,h3{font-family:"Space Grotesk",system-ui,sans-serif;line-height:1.1;margin:0;font-weight:600}h2{font-size:26px}h3{font-size:18px}p{margin:0;max-width:68ch}a{color:inherit;text-underline-offset:3px}
+.lato{padding-inline:max(16px,calc((100% - 1240px)/2))}
+.testa{background:var(--sole);color:var(--soleInk);padding-block:22px 14px;display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center;justify-content:space-between}
+.testa h1{font-size:clamp(28px,4vw,38px)}
+.seg{display:inline-flex;flex-wrap:wrap;border:2px solid currentColor;border-radius:10px;overflow:hidden}.seg button{all:unset;box-sizing:border-box;cursor:pointer;min-height:44px;padding:9px 16px;font-weight:600}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+:is(button,input,select,a,summary,textarea):focus-visible{outline:3px solid var(--s1);outline-offset:2px}
+.sempre{position:sticky;top:0;z-index:5;background:var(--sole);color:var(--soleInk);padding-block:10px 14px;border-bottom:2px solid var(--ink);display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,2fr);gap:10px 32px;align-items:center}
+.frase{font:600 clamp(21px,2.9vw,34px)/1.12 "Space Grotesk",system-ui,sans-serif}.frase small{display:block;font:500 14px/1.4 Inter,system-ui,sans-serif;margin-top:4px}
+.cifre{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 16px}.cifre div{font-size:13px;line-height:1.3}.cifre b{display:block;font:600 21px/1.2 "Space Grotesk",system-ui,sans-serif}
+.corpo{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:36px;padding-block:28px 48px;align-items:start}
+.dati{display:grid;gap:12px}.dati details{background:var(--pan);border-radius:12px;padding:4px 16px}.dati summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}.dati summary::-webkit-details-marker{display:none}.dati summary::after{content:"+";margin-left:auto;font-size:22px}.dati details[open]>summary::after{content:"–"}
+.griglia{display:grid;gap:12px;padding-bottom:16px}
+label{display:grid;gap:4px;font-size:15px}label small,.nota{font-size:13px;line-height:1.45;color:var(--ink2)}
+.in{display:flex;border:1.5px solid var(--riga);border-radius:8px;background:var(--bg);align-items:center}.in input{flex:1;border:0;background:none;color:inherit;font:16px Inter,system-ui,sans-serif;padding:9px 10px;min-height:44px;width:100%}.in i{font-style:normal;color:var(--ink2);font-size:14px;padding-right:10px;white-space:nowrap}
+select{font:16px Inter,system-ui,sans-serif;min-height:46px;border:1.5px solid var(--riga);border-radius:8px;background:var(--bg);color:inherit;padding:8px;width:100%}
+.spunta{display:flex;gap:10px;align-items:center;min-height:44px}.spunta input{width:22px;height:22px}
+.bott{font:600 15px Inter,system-ui,sans-serif;min-height:44px;padding:8px 14px;border-radius:8px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+input[type=file]{font-size:14px;max-width:100%;min-height:44px}
+.esiti{display:grid;gap:44px}section{display:grid;gap:14px}
+.graf{position:relative}svg{display:block;width:100%;overflow:visible}svg text{fill:var(--ink2);font:13px Inter,system-ui,sans-serif}svg text.f{fill:var(--ink);font-weight:600}
+.sugg{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.4;border-radius:8px;padding:7px 10px;transform:translate(-50%,-100%);white-space:nowrap;display:none}
+.leg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px}.leg span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;background:var(--c)}
+.tab{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}th{font-weight:600;text-align:left;vertical-align:bottom;font-size:14px}td,th{padding:10px 12px 10px 0;border-bottom:1px solid var(--riga)}td+td,th+th{text-align:right;font-variant-numeric:tabular-nums}tr.scelta td{background:var(--pan)}tr.scelta td:first-child{box-shadow:inset 0 0 0 99px var(--pan);font-weight:600}td small{display:block;color:var(--ink2);font-weight:400}
+.riga{display:grid;grid-template-columns:78px minmax(0,1fr) 190px;gap:12px;align-items:center;font-size:15px}.riga .b{height:18px;background:var(--s3);border-radius:0 4px 4px 0;min-width:2px}.riga.disp{grid-template-columns:130px minmax(0,1fr) 110px}.riga.sens{grid-template-columns:230px minmax(0,1fr) 170px}.binario{background:var(--pan);border-radius:4px}.binario .b{display:block;border-radius:4px;background:var(--s1)}.riga.scelta{font-weight:600}
+.testo{font:16px Inter,system-ui,sans-serif;min-height:46px;width:100%;border:1.5px solid var(--riga);border-radius:8px;background:var(--bg);color:inherit;padding:9px 10px}.luogo{padding-bottom:4px}.scelte{display:flex;flex-wrap:wrap;gap:8px}.scelte:empty{display:none}.mini{min-height:44px;padding:6px 10px;font-size:14px}.segn b{font:600 21px/1.2 "Space Grotesk",system-ui,sans-serif}td{white-space:normal}td+td{white-space:nowrap}.si{color:var(--bene);font-weight:600}.no{color:var(--male);font-weight:600}
+.segn{border-top:2px solid var(--ink);padding-top:10px;display:grid;gap:4px}.mesi{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:10px}
+.fondo{background:var(--pan);padding-block:36px 48px}.fondo .due{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:28px 40px;margin-top:18px}.fondo ul{margin:8px 0 0;padding-left:20px}.fondo li{margin-bottom:8px}code{font-size:14px;overflow-wrap:anywhere}
+.due2{grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px 28px;padding:0}.q4{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.q4 .segn{align-content:start}.gr td{font-weight:600;border-bottom:2px solid var(--ink);padding-top:20px}.tt td{font-weight:600}#comp-t input{width:92px;font:16px Inter,system-ui,sans-serif;min-height:44px;text-align:right;padding:6px 8px;border:1.5px solid var(--riga);border-radius:8px;background:var(--bg);color:inherit}
+textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,monospace;border:1.5px solid var(--riga);border-radius:8px;background:var(--bg);color:inherit;padding:10px}[hidden]{display:none!important}
+@media(max-width:860px){.corpo{grid-template-columns:minmax(0,1fr)}.sempre{grid-template-columns:minmax(0,1fr)}.cifre b{font-size:18px}.riga{grid-template-columns:62px minmax(0,1fr) 150px;font-size:14px}}
+@media(max-width:560px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--riga)}.stack td{border:0;padding:3px 0;display:flex;justify-content:space-between;gap:12px;text-align:right}.stack td:first-child{display:block;text-align:left;font-weight:600}.stack td+td::before{content:attr(data-l);color:var(--ink2);text-align:left}.cifre{gap:6px 10px;grid-template-columns:repeat(2,minmax(0,1fr))}.cifre div{display:flex;flex-direction:column}.sempre{padding-block:8px 10px}.cifre b{font-size:17px}}
+@media(max-width:560px){.riga.sens{grid-template-columns:minmax(0,1fr) auto}.riga.sens .binario{grid-column:1/-1;order:3}#anni-t{font-size:12.5px}#anni-t th{font-size:12px}#comp-t{font-size:14px}:is(#comp-t,#anni-t) :is(td,th){padding-right:6px}#comp-t :is(td,th):last-child{padding-right:0}#comp-t input{width:70px;padding-inline:5px}}
+@media print{.dati,.sempre{position:static}}
+`;
+
+const HTML = `
+<header class="testa lato"><h1>Guida solare</h1><div class="seg" role="group" aria-label="Percorso"><button id="m-nuovo" data-modo="nuovo">Impianto nuovo</button><button id="m-esistente" data-modo="esistente">Impianto esistente</button><button id="m-calore" data-modo="calore">Riscaldamento</button></div></header>
+<div class="sempre lato" aria-live="polite"><div class="frase" id="frase"></div><div class="cifre" id="cifre"></div></div>
+<main class="corpo lato"><form class="dati" id="modulo">
+<p class="nota" id="esempio">Dati di esempio: sostituiscili con i tuoi. Restano salvati solo su questo dispositivo.</p>
+<div class="griglia luogo"><label for="indirizzo"><span>Indirizzo della casa, con il comune</span><input id="indirizzo" class="testo" type="text" autocomplete="off" placeholder="Via Roma 12, Rivoli (TO)"><small id="ind-n" role="status"></small></label><div id="scelte" class="scelte"></div></div>
+<div id="f-sole" class="dati"><div id="b-interv" hidden><label for="interv"><span>Intervento da valutare</span><select id="interv"><option value="batteria">Aggiungere la batteria</option><option value="recupero">Recuperare la resa persa</option><option value="sposta">Spostare i consumi di giorno</option><option value="tutto">Tutti e tre insieme</option></select></label></div>
+<details open><summary>Investimento e prezzo dell’energia</summary><div class="griglia">
+${campo('preventivo', 'Investimento totale da preventivo', '€', 'min="0" step="100" placeholder="calcolato"', 'Vuoto: lo calcolo con materiali, protezioni, cavi e ore. IVA inclusa.')}
+${scelta('prezzoModo', 'Come paghi l’energia', [['unico', 'Prezzo unico'], ['fasce', 'F1 e F2-F3']])}
+<div id="p-unico">${campo('acquisto', 'Prezzo che paghi oggi', '€/kWh', 'min="0" step="0.001"', 'Solo la parte variabile della bolletta, tasse e IVA incluse. 0,382 è la tariffa ARERA dei clienti vulnerabili, 4° trimestre 2026.')}</div>
+<div id="p-fasce" class="griglia" style="padding:0">${campo('f1', 'Prezzo F1', '€/kWh', 'min="0" step="0.001"')}${campo('f23', 'Prezzo F2-F3', '€/kWh', 'min="0" step="0.001"')}</div>
+${campo('vendita', 'Energia ceduta alla rete', '€/kWh', 'min="0" step="0.001"', '0,0475 è il minimo garantito del ritiro dedicato 2026. Se il prezzo di mercato è più alto, prendi quello.')}
+${campo('aumento', 'Aumento annuo del prezzo', '%', 'step="0.5" min="-10" max="15"', 'Zero = il prezzo di oggi per sempre.')}
+</div></details>
+<details open><summary>Accumulo</summary><div class="griglia">
+${scelta('tec', 'Tecnologia', [['no', 'Senza batteria'], ...Object.entries(M.BATTERIE).map(([k, b]) => [k, b.nome])], ' ')}
+${campo('cap', 'Capacità nominale', 'kWh', 'min="0" max="60" step="0.5"')}
+${campo('eurKwhB', 'Costo della batteria, senza posa', '€/kWh', 'min="0" step="10"', 'IVA inclusa. Protezioni, cavi e ore di allaccio li aggiungo io.')}
+<details><summary>Dati dalla scheda tecnica</summary><div class="griglia">${campo('resaB', 'Resa di andata e ritorno', '%', 'min="40" max="100" step="1"')}${campo('vuotoB', 'Consumo a vuoto', 'W', 'min="0" max="500" step="1"')}${campo('cicliB', 'Cicli dichiarati', '', 'min="100" step="100"')}${campo('anniB', 'Vita di calendario', 'anni', 'min="1" max="30" step="1"')}</div></details>
+</div></details>
+<details open><summary>Impianto fotovoltaico</summary><div class="griglia">
+${campo('kwp', 'Potenza', 'kWp', 'min="0" max="200" step="0.1"')}${campo('incl', 'Inclinazione', 'gradi', 'min="0" max="90" step="1"')}
+${campo('az', 'Orientamento', 'gradi', 'min="0" max="360" step="5"', '90 Est, 180 Sud, 270 Ovest.')}${campo('ombre', 'Perdita per ombre', '%', 'min="0" max="90" step="1"')}
+${scelta('falde', 'Falde del tetto', [['una', 'Tutti i moduli su una falda'], ['due', 'Due falde, ognuna sul suo ingresso'], ['dueS', 'Due falde sulla stessa stringa']])}<div id="b-falda2" class="griglia" style="padding:0">${campo('incl2', 'Seconda falda: inclinazione', 'gradi', 'min="0" max="90" step="1"')}${campo('az2', 'Seconda falda: orientamento', 'gradi', 'min="0" max="360" step="5"')}${campo('quota2', 'Moduli sulla seconda falda', '%', 'min="5" max="95" step="5"')}</div>
+<div id="b-ottim">${scelta('ottim', 'Ottimizzatori', [['no', 'Nessuno'], ...Object.entries(Q.OTTIM).map(([k, x]) => [k, x.nome])])}</div>
+<details><summary>Dati degli ottimizzatori</summary><div class="griglia">${campo('nOmbra', 'Moduli in ombra', '', 'min="1" max="400" step="1" placeholder="un terzo"')}${campo('recOmbre', 'Ombra recuperata', '%', 'min="0" max="100" step="1"', '36% è la media misurata su 542 ottimizzatori.')}</div></details>
+${campo('resa', 'Resa annua da PVGIS', 'kWh/kWp', 'min="0" step="10" placeholder="calcolata"', 'Vuoto: la calcolo per il tuo comune.')}
+<label for="fpvgis"><span>File PVGIS (JSON)</span><input id="fpvgis" type="file" accept=".json,application/json"><small id="pvgis-n"></small></label>
+<div id="b-anno">${campo('anno', 'Anno di entrata in funzione', '', 'min="1995" max="2027" step="1"')}</div>
+<div id="b-costopv" class="griglia" style="padding:0">${campo('area', 'Superficie di tetto utile', 'm²', 'min="0" step="1" placeholder="abbondante"', 'Se è poca, contano di più i moduli efficienti.')}</div>
+</div></details>
+<details><summary>Manutenzione e usura</summary><div class="griglia">
+<label class="spunta" for="manConta" id="b-gia"><input id="manConta" type="checkbox"><span>Metti tutta la manutenzione a carico dell’intervento</span></label>
+${campo('visita', 'Visita di controllo', '€', 'min="0" step="10"')}${campo('ogni', 'Una visita ogni', 'anni', 'min="1" max="10" step="1" placeholder="secondo l’età"')}
+${campo('lavaggio', 'Lavaggio, per modulo', '€', 'min="0" step="1"', 'Minimo 80 € a uscita.')}${campo('lavaggi', 'Lavaggi all’anno', '', 'min="0" max="6" step="0.5"')}
+${scelta('danni', 'Grandine e danni', [['polizza', 'Polizza dedicata'], ['coperto', 'Già nella polizza della casa'], ['proprio', 'Nessuna polizza: accantono']])}<div id="b-pol">${campo('polizza', 'Costo della polizza', '€/anno', 'min="0" step="10"')}</div>
+${campo('inverter', 'Cambio dell’inverter', '€', 'min="0" step="100"')}${campo('vitaInv', 'Durata dell’inverter', 'anni', 'min="5" max="25" step="1"')}<div id="b-annoinv">${campo('annoInv', 'Anno dell’inverter attuale', '', 'min="1995" max="2027" step="1" placeholder="come l’impianto"')}</div>
+${campo('manTot', 'Oppure: contratto annuo tutto compreso', '€/anno', 'min="0" step="10" placeholder="somma delle voci"', 'L’inverter resta a parte.')}
+</div></details>
+<details open id="b-inst"><summary>Installazione</summary><div class="griglia">
+${scelta('costoModo', 'Costo dell’impianto', [['computo', 'Computo: materiali e ore'], ['forfait', 'A forfait, per kWp']])}
+<div id="p-forfait">${campo('eurKwp', 'Costo a forfait', '€/kWp', 'min="0" step="50"')}</div>
+<div id="p-computo" class="griglia" style="padding:0">
+${scelta('tetto', 'Tipo di tetto', Object.entries(K.TETTI).map(([k, t]) => [k, t.nome]))}${campo('file', 'File di moduli', '', 'min="1" max="20" step="1"')}
+${campo('lDc', 'Cavo dai moduli all’inverter', 'm', 'min="1" max="200" step="1"', 'Sola andata.')}${campo('lAc', 'Cavo dall’inverter al quadro', 'm', 'min="1" max="300" step="1"')}
+${campo('ore', 'Ore uomo totali', 'ore', 'min="1" step="1"', 'Vuoto: stimate. Una squadra di 2 persone per 2 giorni fa 32 ore.')}${campo('costoOra', 'Costo di un’ora', '€/h', 'min="0" step="1"')}${campo('ricarico', 'Spese generali e utile', '%', 'min="0" max="100" step="0.1"', '27,6% è la quota usata dal prezzario del Piemonte.')}
+<details><summary>Dati di modulo e inverter</summary><div class="griglia">${scelta('fasi', 'Collegamento', [['0', 'Automatico'], ['1', 'Monofase'], ['3', 'Trifase']])}${campo('wp', 'Potenza del modulo', 'W', 'min="100" max="800" step="5"')}${campo('voc', 'Voc', 'V', 'min="5" max="100" step="0.1"')}${campo('vmp', 'Vmp', 'V', 'min="5" max="100" step="0.1"')}${campo('isc', 'Isc', 'A', 'min="1" max="30" step="0.1"')}${campo('imp', 'Imp', 'A', 'min="1" max="30" step="0.1"')}${campo('bVoc', 'Coefficiente di Voc', '%/°C', 'min="-0.6" max="0" step="0.01"')}${campo('gP', 'Coefficiente di potenza', '%/°C', 'min="-0.6" max="0" step="0.01"')}
+${campo('pInv', 'Potenza inverter', 'kW', 'min="1" max="100" step="0.1"')}${campo('vMax', 'Tensione DC massima', 'V', 'min="50" max="1500" step="10"')}${campo('mpptMin', 'MPPT da', 'V', 'min="20" max="1000" step="10"')}${campo('mpptMax', 'MPPT fino a', 'V', 'min="50" max="1500" step="10"')}${campo('passo', 'Distanza tra le staffe', 'm', 'min="0.2" max="3" step="0.1"')}</div></details>
+</div></div></details>
+<details><summary>Casa e consumi</summary><div class="griglia">
+${campo('annuo', 'Consumo annuo', 'kWh', 'min="100" step="100"', 'Lo trovi in bolletta.')}${scelta('regione', 'Regione del profilo orario', Object.keys(DATI.profili).sort().map(r => [r, r]))}${scelta('contratto', 'Potenza del contratto', [['3 kW', 'fino a 3 kW'], ['4,5 kW', 'da 3 a 4,5 kW'], ['6 kW', 'da 4,5 a 6 kW']])}
+${campo('sposta', 'Consumi spostati a mezzogiorno', 'kWh/giorno', 'min="0" max="15" step="0.5"', 'Lavatrice, lavastoviglie, boiler: dalle 18-24 alle 11-15.')}
+<label for="fcons"><span>Consumi reali (CSV: data e ora; kWh)</span><input id="fcons" type="file" accept=".csv,.txt,text/csv"><small id="cons-n">Almeno 11 mesi, orari o a quarti d’ora. Va bene anche la curva di carico del distributore, con un giorno per riga.</small></label>
+</div></details>
+<details><summary>Detrazione e scambio sul posto</summary><div class="griglia">
+${campo('contributo', 'Contributo regionale o comunale', '€', 'min="0" step="100"', 'Lo tolgo dalla spesa e dalla parte detraibile. Verifica che il bando sia cumulabile.')}${scelta('fisco', 'Detrazione in 10 anni', Object.entries(FISCO).map(([k, v]) => [k, v[0]]))}
+${campo('irpef', 'IRPEF che puoi ancora scalare', '€/anno', 'min="0" step="100"', 'Se paghi meno imposta della rata, la differenza si perde.')}${campo('irpefV', 'Aliquota sul ricavo dell’energia ceduta', '%', 'min="0" max="43" step="1"')}
+<div id="b-ssp" class="griglia" style="padding:0"><label class="spunta" for="ssp"><input id="ssp" type="checkbox"><span>Ho ancora lo scambio sul posto</span></label><div id="ssp-c" class="griglia" style="padding:0">${campo('sspVal', 'Valore di 1 kWh immesso con lo scambio', '€/kWh', 'min="0" step="0.01"', 'Dai conguagli GSE: contributo diviso kWh immessi. 0,15 è solo un esempio.')}${campo('sspAnno', 'Anno di uscita', '', 'min="2025" max="2045" step="1"', '15 anni dopo il primo accesso (ARERA 457/2024).')}</div></div>
+</div></details>
+</div><div id="f-calore" class="dati" hidden>${TV.modulo({ campo, scelta })}</div>
+<details><summary>Salva o riprendi il progetto</summary><div class="griglia"><p class="nota">Copia il testo e conservalo: incollandolo qui riapri lo stesso progetto. I file caricati vanno ricaricati.</p><textarea id="testo" aria-label="Dati del progetto"></textarea><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="bott" id="copia">Copia il progetto</button><button type="button" class="bott" id="apri">Apri dal testo</button><button type="button" class="bott" id="azzera">Torna all’esempio</button></div><p class="nota" id="salva-n" role="status"></p></div></details>
+</form>
+<div class="esiti"><section id="s-luogo"><h2 id="t-luogo"></h2><p id="p-luogo"></p><div id="luogo-t" class="griglia due2 q4"></div><p class="nota" id="pvgis-l"></p></section>
+<div id="e-calore" class="esiti" hidden>${TV.esiti}</div><div id="e-sole" class="esiti">
+<section><h2 id="t-cum"></h2><p id="p-cum"></p><div class="graf" id="g-cum"></div><div class="leg" id="l-cum"></div></section>
+<section id="s-diag" hidden><h2 id="t-diag"></h2><p class="nota">Inserisci la produzione letta sull’inverter o sul contatore, in kWh. I mesi vuoti restano fuori dal confronto.</p><div class="mesi">${MESI.map((m, i) => `<label for="mis${i}"><span>${m}</span><span class="in"><input id="mis${i}" type="number" inputmode="decimal" min="0" step="1"></span></label>`).join('')}</div>
+<div class="griglia" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));padding:0">${campo('stringhe', 'Numero di stringhe', '', 'min="1" max="50" step="1"')}${campo('recupero', 'Quota della perdita recuperabile', '%', 'min="0" max="100" step="5"')}${campo('costoRec', 'Costo dell’intervento', '€', 'min="0" step="50"')}</div>
+<div class="graf" id="g-diag"></div><div class="leg"><span style="--c:var(--grigio)">Atteso</span><span style="--c:var(--s2)">Misurato</span></div><div id="segnali" class="griglia"></div><h3>Quale intervento rende di più</h3><p class="nota">Senza la manutenzione, che è uguale per tutti.</p><div class="tab"><table class="stack" id="t-int"></table></div></section>
+<section id="s-comp"><h2 id="t-comp"></h2><p id="p-comp"></p><div id="dimens" class="griglia due2"></div><div class="tab"><table id="comp-t"></table></div><p class="nota">Prezzi unitari IVA esclusa, da negozi in linea a dicembre 2026: correggili con quelli del tuo fornitore e il rientro si aggiorna. Il dimensionamento è preliminare: carichi di neve e vento, cortocircuito, terra e coordinamento delle protezioni li verifica il progettista.</p><div><button type="button" class="bott" id="copiacomp">Copia il computo</button> <button type="button" class="bott" id="pzreset">Ripristina i prezzi</button> <span class="nota" id="comp-n" role="status"></span></div></section>
+<section id="s-man"><h2 id="t-man"></h2><p id="p-man"></p><div class="tab"><table class="stack" id="man-t"></table></div></section>
+<section id="s-mod"><h2 id="t-mod"></h2><p id="p-mod"></p><div class="tab"><table class="stack" id="mod-t"></table></div><p class="nota" id="mod-n"></p></section>
+<section id="s-ott"><h2 id="t-ott"></h2><p id="p-ott"></p><div class="tab"><table class="stack" id="ott-t"></table></div><p class="nota" id="ott-n"></p></section>
+<section><h2 id="t-tec">Quale batteria conviene</h2><p id="p-tec"></p><div class="tab"><table class="stack" id="tec-t"></table></div><p class="nota">Il rientro della sola batteria confronta la sua spesa con il risparmio che aggiunge, detrazione compresa, dentro la sua vita utile. “Non rientra” vuol dire che si consuma prima di ripagarsi.</p></section>
+<section id="s-blu"><h2 id="t-blu"></h2><p id="p-blu"></p><div class="tab"><table class="stack" id="blu-t"></table></div><p class="nota" id="blu-n"></p></section>
+<section id="s-taglia"><h2 id="t-taglia"></h2><p class="nota">Risparmio annuo aggiunto dalla batteria scelta, per taglia, e rientro della sola batteria.</p><div class="griglia" id="taglie"></div></section>
+<section><h2>Se cambia il prezzo dell’energia</h2><div class="tab"><table class="stack" id="prezzi-t"></table></div><p class="nota">Il valore basso usa il costo dell’energia del 1° trimestre 2026 al posto di quello del 4°: 0,125 invece di 0,269 €/kWh prima dell’IVA. In un anno è più che raddoppiato, quindi non trattare il rientro come una promessa.</p></section>
+<section id="s-sens"><h2 id="t-sens"></h2><p class="nota">Cambio un dato alla volta e rifaccio il conto. La barra va dal rientro migliore al peggiore.</p><div class="griglia" id="sens"></div></section>
+<section><h2 id="t-mesi"></h2><div class="graf" id="g-mesi"></div><div class="leg"><span style="--c:var(--s2)">Dal sole, subito</span><span style="--c:var(--s3)">Dalla batteria</span><span style="--c:var(--s1)">Dalla rete</span></div></section>
+<section><h2>I conti anno per anno</h2><details><summary class="bott" style="display:inline-block">Mostra la tabella</summary><div class="tab" style="margin-top:12px"><table id="anni-t"></table></div></details></section>
+</div></div></main>
+<footer class="fondo lato"><h2>Come nasce ogni numero</h2><div class="due">
+<div><h3>Formule</h3><ul>
+<li><b>Rientro</b>: momento in cui risparmi e detrazioni, meno manutenzione e sostituzioni, hanno restituito l’investimento. Se una sostituzione riporta il saldo sotto zero, lo scrivo sotto il titolo del grafico.</li>
+<li><b>Risparmio</b>: <code>prelievo evitato × prezzo pagato + energia ceduta × prezzo di vendita netto</code>.</li>
+<li><b>Rientro prudente</b>: lo stesso conto con il 10% di risparmio in meno. Il calcolo a ore è ottimista: rispetto a misure ogni 10 secondi sovrastima di circa il 9%.</li>
+<li><b>Resa reale dell’accumulo</b>: <code>(energia restituita − consumo a vuoto) ÷ energia assorbita</code>, sull’anno intero. È sempre più bassa della resa in scheda tecnica.</li>
+<li><b>Batteria ora per ora</b>: prima la casa, poi la batteria, poi la rete; nessuna carica dalla rete. La capacità cala fino al valore di fine vita, poi la batteria si ricompra allo stesso prezzo.</li>
+<li><b>Fotovoltaico</b>: sole orario, temperatura dei moduli, perdite di sistema 14%, calo 0,5% l’anno.</li></ul></div>
+<div><h3>Da dove vengono i dati</h3><ul>
+<li>Sole: ${L('https://github.com/pvlib/pvlib-python/blob/v0.16.2/tests/data/tmy_45.000_8.000_2005_2023.csv', 'anno tipo PVGIS 2005-2023')}, © Unione europea.</li>
+<li>Consumi orari: ${L('https://www.arera.it/dati-e-statistiche/dettaglio/analisi-dei-consumi-dei-clienti-domestici', 'ARERA, prelievi domestici 2025')} per regione, clienti residenti. Sono medie: le rendo irregolari come quelli di una casa sola.</li>
+<li>Litio: 2-3 punti di capacità persi l’anno ${L('https://ideas.repec.org/a/nat/natene/v9y2024i11d10.1038_s41560-024-01620-9.html', 'misurati su 21 case (RWTH Aachen)')}; consumo a vuoto da ${L('https://solar.htw-berlin.de/studien/stromspeicher-inspektion-2026/', 'HTW Berlin 2026')}. Costi: tra 400 e 1.500 €/kWh secondo le guide di mercato 2026, che non concordano.</li>
+<li>Al sale: resa 80-85% dal ${L('https://www.sandia.gov/app/uploads/sites/163/2022/02/ESHB_Ch4_Sodium_Spoerke-1.pdf', 'manuale DOE')}; vita da una ${L('https://www.epple-energie.de/images/download/Solar/innovenergy_Datenblatt-salidomo.pdf', 'scheda del produttore')}; riscaldamento da uno ${L('https://www.researchgate.net/publication/320050279_Application_of_a_Simplified_Thermal-Electric_Model_of_a_Sodium-Nickel_Chloride_Battery_Energy_Storage_System_to_a_Real_Case_Residential_Prosumer', 'studio su una casa')}. Il costo di 1.200 €/kWh viene da fonti vecchie: chiedi un preventivo. Resa e riscaldamento potrebbero sovrapporsi in parte, quindi il risultato può essere un po’ severo.</li>
+<li>Materiali: prezzi di negozi in linea, tra cui ${L('https://www.puntoenergiashop.it/it/peimar/pannello-solare-fotovoltaico-bifacciale-450w-monocristallino-peimar-cornice-nera.html', 'modulo da 450 W')}, ${L('https://www.sovatem.it/interruttori-e-commutatori/sezionatore-lovato-corrente-continua-dc-gd032at3-32a-1000vdc-fotovoltaico', 'sezionatore DC')}, ${L('https://www.stockelettrico.it/products/15519-Cavo-Elettrico-FG16OR16-3G6-Cavo-CPR-FG16OR16-3G6mm2-con-giallo-verde-AL-METRO/', 'cavo FG16OR16')}, ${L('https://www.puntoenergiashop.it/it/componenti-fissaggio/staffa-di-fissaggio-regolabile-fotovoltaico-per-coppi-tegole.html', 'staffa per tegole')}. MC4, tubo, quadri, trifase, ponteggio e allaccio batteria sono stime mie.</li>
+<li>Ore uomo: stima tarata su 4 ore per kW (${L('https://www.osti.gov/servlets/purl/1225621', 'Berkeley Lab')}) e circa 6-7 ore su tetti esistenti (${L('https://www.osti.gov/biblio/1964054', 'NREL')}), dati americani. Costo di 28 €/h: tra i 22,76 e i 30,13 € delle ${L('https://www.ipsoa.it/documents/quotidiano/2026/10/28/metalmeccanici-aggiornato-costo-medio-orario-lavoro-giugno-2026', 'tabelle ministeriali 2026')}.</li>
+<li>Portate dei cavi: ${L('https://www.hes.com.tr/assets/doc/urunler-pdf/en/331.pdf', 'EN 50618')} per il lato DC, guida ABB del corso per il lato AC. La guida è del 2008: il progettista confronti con la CEI 64-8 del 2024.</li>
+<li>Manutenzione: visita 100-300 € e lavaggio 5-10 € a modulo (${L('https://enera.it/blog/manutenzione-fotovoltaico-cosa-fare-frequenza-costi', 'guida 2026')}), polizza 100-200 € l’anno (${L('https://reonic.com/it-it/blog/assicurazione-impianto-fotovoltaico-guida-installatori/', 'guida 2026')}). Sono siti commerciali: chiedi un preventivo. Piccoli guasti e quota accantonata per i danni sono stime mie.</li>
+<li>Inverter: dopo 15 anni il 34% ha avuto un primo guasto (${L('https://www.pv-magazine.com/2023/02/08/survey-shows-34-3-failure-rate-for-residential-inverters-over-15-years/', 'Politecnico di Berna, 2.121 apparecchi')}). Metto un cambio a 13 anni: è prudente.</li>
+<li>Comuni: gradi giorno e zone dal DPR 412/1993; sole e temperature 1996-2025 da ${L('https://github.com/addisfederico-web/clima-portale', 'dati Copernicus ERA5 modificati')}; coordinate da ${L('https://github.com/RP92/comuni-italiani', 'ISTAT e Garda Informatica, CC BY 4.0')}.</li>
+<li>Resa per comune: 527 punti ${L('https://github.com/Kaleb-kass/LCA-Study/blob/HEAD/data/processed/pvgis_it_yield.csv', 'PVGIS 5.3 SARAH3')}, © Unione europea, raccolti da Kaleb Kassa (licenza MIT). Togliendo un punto alla volta l’errore mediano è 2,4%; per otto città già pubblicate lo scarto medio è 2,3%, a Napoli circa 7%.</li>
+<li>Temperature di progetto: ${L('https://www.gazzettaufficiale.it/eli/id/1978/02/06/077U1052/sg', 'DPR 1052/1977')}. Neve: NTC 2018, par. 3.4.2.</li>
+<li>Moduli: schede ${L('https://static.trinasolar.com/sites/default/files/Datasheet_VertexS%20_NEG9R.28_EN_2023_B_web_NEG9R.28_2022PA2_EN_20230505.pdf', 'Trina')}, ${L('https://jinkosolar.eu/wp-content/uploads/JKM425-450N-54HL4R-V-F2C1-EN-BF-2.pdf', 'Jinko')}, ${L('https://static.longi.com/Hi_MO_X10_Explorer_LR_7_54_HVH_475_490_M_30_30_and_15_Frame_e909d07793.pdf', 'LONGi')}, ${L('https://aikosolar.com/en/products/neostar-2pplus54-dual-glass/', 'AIKO')}, ${L('https://www.recgroup.com/en-us/rec-alpha-pure-rx', 'REC')}; prove di durata ${L('https://www.ooitech.com/pvel-mid-year-scorecard-reliability-update.html', 'Kiwa PVEL 2026')}; prezzi ${L('https://www.greeneconomy.it/it/moduli-fotovoltaici/1971-longi-hi-mo-x10-scientist-lr7-54hvd-475m.html', 'Green Economy')}.</li>
+${TV.fonti(L)}
+<li>Ottimizzatori: recupero del 36% ${L('https://www.mdpi.com/1996-1073/16/2/970', 'misurato su 542 Tigo')}; con ombre leggere la stringa semplice rende uguale o di più (${L('https://www.pv-magazine.com/2024/12/06/string-inverters-best-for-partially-shaded-pv-systems-says-iea-pvps/', 'IEA PVPS 2024')}, ${L('https://www.solarquotes.com.au/blog/panel-optimisers-danish-study/', 'prova danese')}, ${L('https://digitalcollection.zhaw.ch/handle/11475/27169', 'ZHAW')}). Prezzi: ${L('https://www.mrwatt.eu/it/negozio/ottimizzatori-di-potenza-fotovoltaico/ottimizzatore-solaredge-s500b-500w-voc-125v.html', 'SolarEdge S500B')}, ${L('https://www.gssolar.eu/it/prodotti/ottimizzatore-tigo-ts4-o', 'Tigo TS4-A-O')}, ${L('https://www.greeneconomy.it/it/inverter/1092-solaredge-home-hub-se3680h-rwbmnbf54.html', 'inverter SolarEdge')}. Le ore di montaggio sono una stima mia.</li>
+<li>Bluetti: prezzi del negozio ufficiale (${L('https://it.bluettipower.eu/products/ep760-b500-backup-della-batteria-domestica', 'EP760')}, ${L('https://it.bluettipower.eu/products/bluetti-ep600-b500-backup-domestico', 'EP600')}) e di una ${L('https://en.techreviewer.de/bluetti-ep2000-flexibler-energiespeicher-fuer-unabhaengige-energieversorgung/', 'recensione')} per EP2000; resa e consumo dalla ${L('https://iqcom.cloud/user/pages/03.energy/02.bluetti/02.ep-series/03.ep600-b500/EP600%20Technical%20Specification%20V1.1.pdf', 'scheda EP600')}; CEI 0-21 dal ${L('https://bluetti.com/wp-content/uploads/2025/01/%E7%94%B5%E5%AD%90%E7%89%88-EP600-flyer-fr-V2.0-EU.pdf', 'volantino EP600')}. Ho letto questi dati dai risultati di ricerca, non dalle pagine intere: chiedi un preventivo.</li>
+<li>Ioni di sodio: resa, cicli e vita sono ipotesi mie, non dati misurati.</li></ul></div>
+<div><h3>Norme e prezzi al 28 dicembre 2026</h3><ul>
+<li>Minimo garantito 2026: 47,5 €/MWh (ARERA). I valori 2027 non erano ancora pubblicati.</li>
+<li>Scambio sul posto: chiuso ai nuovi impianti, uscita dopo 15 anni (${L('https://www.arera.it/fileadmin/allegati/docs/24/457-2024-R-efr.pdf', 'ARERA 457/2024')}).</li>
+<li>Detrazione 2027 al 50%: dipende dalla legge di bilancio, non ancora in Gazzetta. Tetto di spesa 96.000 €. Che copra anche la batteria risulta da fonti secondarie.</li>
+<li>IVA: 10% sul fotovoltaico. Su una batteria aggiunta dopo risulta il 22%: controlla che il preventivo la includa.</li></ul></div>
+<div><h3>Cosa non fa</h3><ul>
+<li>Non sostituisce il progetto e la verifica di un tecnico abilitato.</li>
+<li>Non carica la batteria dalla rete e non calcola tariffe dinamiche, comunità energetiche o Conto Energia. Se l’impianto è in Conto Energia, senti il GSE prima di modificarlo.</li>
+<li>Non legge ancora Home Assistant: usa già le sue unità, e il collegamento passerà dal metodo <code>collega()</code>.</li></ul></div>
+</div></footer>`;
+
+class GuidaSolare extends HTMLElement {
+  constructor() { super(); this.r = this.attachShadow({ mode: 'open' }); this.s = structuredClone(BASE); this.consumiReali = null; this.memo = {}; }
+  $(id) { return this.r.getElementById(id); }
+  connectedCallback() {
+    if (this.pronto) return; this.pronto = true;
+    this.r.innerHTML = `<style>${STILE}</style>${HTML}`;
+    this.meteo = M.caricaMeteo(DATI.tmy);
+    try { this.fondi(JSON.parse(localStorage.getItem(CHIAVE) || 'null')); } catch { /* memoria non disponibile */ }
+    this.scrivi();
+    this.r.addEventListener('input', e => this.leggi(e.target)); this.r.addEventListener('change', e => { if (e.target.type === 'file') this.file(e.target); else this.leggi(e.target); });
+    this.$('modulo').addEventListener('submit', e => e.preventDefault());
+    this.r.querySelectorAll('[data-modo]').forEach(b => b.addEventListener('click', () => { this.s.modo = b.dataset.modo; this.scrivi(); this.salva(); this.calcola(); }));
+    this.$('copia').addEventListener('click', async () => { const t = this.$('testo'); t.value = JSON.stringify(this.s); try { await navigator.clipboard.writeText(t.value); this.avviso('Progetto copiato.'); } catch { t.select(); this.avviso('Copia il testo selezionato.'); } });
+    this.$('apri').addEventListener('click', () => { try { this.fondi(JSON.parse(this.$('testo').value)); this.scrivi(); this.salva(); this.calcola(); this.avviso('Progetto aperto.'); } catch { this.avviso('Il testo non è un progetto valido.'); } });
+    this.$('azzera').addEventListener('click', () => { this.s = structuredClone(BASE); this.$('indirizzo').value = ''; this.$('scelte').innerHTML = ''; this.consumiReali = null; this.$('cons-n').textContent = 'Almeno 11 mesi, orari o a quarti d’ora.'; this.scrivi(); this.salva(); this.calcola(); this.avviso('Dati di esempio ripristinati.'); });
+    this.$('indirizzo').addEventListener('input', () => { clearTimeout(this.attI); this.attI = setTimeout(() => this.indirizzo(), 250); });
+    this.$('indirizzo').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(this.attI); this.indirizzo(); } });
+    this.$('scelte').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) this.scegliComune(+b.dataset.c); });
+    this.$('mod-t').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; const m = G.MODULI.find(x => x.id === b.dataset.m); this.s.wp = m.wp; this.s.gP = m.gP; this.s.pz.modulo = m.prezzo; this.scrivi(); this.salva(); this.calcola(); this.$('mod-n').textContent = `${m.nome} è ora nel computo: potenza, coefficiente e prezzo. Per tensioni e correnti copia i dati dalla scheda.`; });
+    this.$('copiacomp').addEventListener('click', async () => { const t = this.testoComputo(); try { await navigator.clipboard.writeText(t); this.$('comp-n').textContent = 'Computo copiato: incollalo in un foglio di calcolo.'; } catch { this.$('testo').value = t; this.$('testo').closest('details').open = true; this.$('testo').select(); this.$('comp-n').textContent = 'Copia il testo selezionato in “Salva o riprendi”.'; } });
+    this.$('pzreset').addEventListener('click', () => { this.s.pz = {}; this.salva(); this.calcola(); this.$('comp-n').textContent = 'Prezzi ripristinati.'; });
+    this.oss = new ResizeObserver(() => { const w = this.clientWidth; if (w !== this.w) { this.w = w; if (this.ris) this.grafici(); } }); this.oss.observe(this);
+    this.calcola();
+  }
+  disconnectedCallback() { this.oss?.disconnect(); this.pronto = false; }
+  /* Punto di aggancio per Home Assistant: kWh orari su 8760 ore locali e/o 12 mesi di produzione misurata. */
+  collega({ consumiOre, misuratiMesi } = {}) {
+    if (consumiOre) { if (consumiOre.length !== M.ORE) throw new Error('Servono 8760 valori orari'); this.consumiReali = Float64Array.from(consumiOre); this.s.annuo = Math.round(M.somma(this.consumiReali)); }
+    if (misuratiMesi) this.s.misurati = misuratiMesi.map(x => x == null ? '' : x);
+    this.scrivi(); this.calcola();
+  }
+  /* L'indirizzo non viene salvato ne' inviato: serve solo a riconoscere il comune. */
+  indirizzo() {
+    const t = this.$('indirizzo').value, r = t.trim().length > 2 ? G.cerca(A, t) : null, box = this.$('scelte'), nota = this.$('ind-n');
+    if (!t.trim()) { box.innerHTML = ''; return this.scrivi(); }
+    if (!r || !r.scelte || !r.scelte.length) { box.innerHTML = ''; nota.textContent = 'Non riconosco il comune: scrivi il nome per intero, con la sigla della provincia.'; return; }
+    box.innerHTML = r.scelte.length > 1 ? r.scelte.map(i => `<button type="button" class="bott mini" data-c="${i}">${A.nomi[i]} (${A.prov[i]})</button>`).join('') : '';
+    if (r.incerto) nota.textContent = 'Più comuni possibili: scegli il tuo.'; else this.scegliComune(r.scelte[0], true);
+  }
+  scegliComune(i, tieni) {
+    const c = A.leggi(i); this.s.comune = c.nome + '|' + c.prov; const g = REG(c.regione); if (g) this.s.regione = g; if (!tieni) this.$('scelte').innerHTML = '';
+    this.scrivi(); this.salva(); this.calcola();
+  }
+  avviso(t) { this.$('salva-n').textContent = t; }
+  fondi(o) {                                                    // accetta solo chiavi note e del tipo giusto
+    if (!o || typeof o !== 'object') return;
+    const s = structuredClone(BASE), num = v => v === '' || (typeof v === 'number' && Number.isFinite(v));
+    for (const k in BASE) {
+      if (!(k in o)) continue; const v = o[k], b = BASE[k];
+      if (k === 'misurati') { if (Array.isArray(v) && v.length === 12 && v.every(num)) s[k] = v; }
+      else if (k === 'pvgis') { if (Array.isArray(v) && v.length === 12 && v.every(x => typeof x === 'number' && x >= 0)) s[k] = v; }
+      else if (k === 'pz') { if (v && typeof v === 'object') for (const c in v) if ((c in K.PREZZI || c === 'staffa' || c === 'inverter') && Number.isFinite(v[c]) && v[c] >= 0) s.pz[c] = v[c]; }
+      else if (k === 'comune') { if (typeof v === 'string' && trovaComune(v) >= 0) s[k] = v; }
+      else if (k === 'pvgisKwp') { if (typeof v === 'number' && v > 0) s[k] = v; }
+      else if (typeof b === 'boolean') s[k] = v === true;
+      else if (typeof b === 'number' || b === '') { if (num(v)) s[k] = v; }
+      else if (typeof v === 'string') { const el = this.$(k); if (k === 'modo' ? ['nuovo', 'esistente', 'calore'].includes(v) : el && [...el.options].some(x => x.value === v)) s[k] = v; }
+    }
+    this.s = s;
+  }
+  scrivi() {
+    const s = this.s, ca = s.modo === 'calore', luogo = A.leggi(trovaComune(s.comune));
+    for (const k in s) { const e = this.$(k); if (!e) continue; if (e.type === 'checkbox') e.checked = s[k]; else e.value = s[k]; }
+    s.misurati.forEach((v, i) => this.$('mis' + i).value = v);
+    const es = s.modo === 'esistente', bt = M.BATTERIE[s.tec];
+    this.r.querySelectorAll('[data-modo]').forEach(b => b.setAttribute('aria-pressed', b.dataset.modo === s.modo));
+    const mostra = (id, v) => this.$(id).hidden = !v;
+    mostra('f-sole', !ca); mostra('e-sole', !ca); mostra('f-calore', ca); mostra('e-calore', ca); mostra('b-gia', es); mostra('b-annoinv', es); mostra('b-pol', s.danni === 'polizza'); this.$('ind-n').textContent = `Clima di ${nomeC(luogo)}. L’indirizzo non lascia questo dispositivo.`; TV.scrivi(this, mostra);
+    mostra('b-interv', es); mostra('b-ottim', !es); mostra('b-falda2', s.falde !== 'una'); mostra('b-anno', es); mostra('b-costopv', !es); mostra('s-diag', es); mostra('p-forfait', !es && s.costoModo === 'forfait'); mostra('p-computo', s.costoModo === 'computo' || es); mostra('b-ssp', es); mostra('ssp-c', s.ssp); mostra('p-unico', s.prezzoModo === 'unico'); mostra('p-fasce', s.prezzoModo === 'fasce');
+    this.$('tec-n').textContent = bt ? bt.note : '';
+    if (bt) { this.$('eurKwhB').placeholder = bt.eurKWh; this.$('resaB').placeholder = bt.resa * 100; this.$('vuotoB').placeholder = bt.vuotoW; this.$('cicliB').placeholder = bt.cicli; this.$('anniB').placeholder = bt.anni; }
+    this.$('pvgis-n').textContent = s.pvgis ? 'Caricato: ' + n0.format(M.somma(s.pvgis)) + ' kWh/anno' + (s.pvgisKwp ? ' per ' + n1.format(s.pvgisKwp) + ' kWp' : '') + '. Sostituisce la resa calcolata.' : 'Da PVGIS, “Grid connected”, scarica JSON.';
+  }
+  leggi(e) {
+    const s = this.s, id = e.id, v = e.type === 'checkbox' ? e.checked : e.type === 'number' ? (e.value === '' ? '' : Number(e.value)) : e.value;
+    if (id.startsWith('mis') && /^mis\d+$/.test(id)) s.misurati[+id.slice(3)] = v;
+    else if (id.startsWith('pz-')) { const c = id.slice(3); if (v === '' || !(v >= 0)) delete s.pz[c]; else s.pz[c] = v; }
+    else if (id in BASE) { s[id] = v; if (id === 'tetto') delete s.pz.staffa; if (id === 'tec') { s.eurKwhB = s.resaB = s.vuotoB = s.cicliB = s.anniB = ''; } if (['tec', 'ssp', 'falde', 'prezzoModo', 'costoModo', 'danni', ...TV.riscrivi].includes(id)) this.scrivi(); }
+    else return;
+    if (id === 'annuo') this.consumiReali = null;
+    this.salva(); clearTimeout(this.att); this.att = setTimeout(() => this.calcola(), 120);
+  }
+  salva() { try { localStorage.setItem(CHIAVE, JSON.stringify(this.s)); } catch { /* senza memoria la pagina funziona lo stesso */ } window.claude?.hot?.snapshot?.(() => this.s); }
+  async file(e) {
+    const f = e.files[0]; if (!f) return; const nota = this.$(e.id === 'fpvgis' ? 'pvgis-n' : 'cons-n');
+    try {
+      if (f.size > 20e6) throw new Error('File troppo grande.');
+      const t = await f.text();
+      if (e.id === 'fpvgis') { let r; try { r = M.leggiPvgis(t); } catch (x) { throw x instanceof SyntaxError ? new Error('Non è un file JSON di PVGIS.') : x; } this.s.pvgis = r.mesi; this.s.pvgisKwp = r.kwp; this.scrivi(); }
+      else { const r = M.leggiConsumi(t); this.consumiReali = r.ore; this.s.annuo = Math.round(r.annuo); this.scrivi(); nota.textContent = 'Letti ' + n0.format(r.righe) + ' valori, ' + kwh(r.annuo) + '/anno.' + (r.scartate > 1 ? ' Righe scartate: ' + r.scartate + '.' : ''); }
+      this.salva(); this.calcola();
+    } catch (x) { nota.textContent = x.message; }
+  }
+  val(k, min = 0, max = Infinity) { const v = this.s[k]; return Math.min(max, Math.max(min, v === '' || !Number.isFinite(v) ? 0 : v)); }
+  opz(k, def, min, max) { const v = this.s[k]; return v === '' ? def : Math.min(max, Math.max(min, v)); }
+  batteria(tec, cap, soloPreset) {
+    const b = M.BATTERIE[tec]; if (!b || !(cap > 0)) return null;
+    const mio = tec === this.s.tec && !soloPreset;
+    const x = { ...b, nom: cap, pot: cap * b.cPot };
+    if (mio) { x.resa = this.opz('resaB', b.resa * 100, 40, 100) / 100; x.vuotoW = this.opz('vuotoB', b.vuotoW, 0, 500); x.cicli = this.opz('cicliB', b.cicli, 100, 1e5); x.anni = this.opz('anniB', b.anni, 1, 30); x.eurKWh = this.opz('eurKwhB', b.eurKWh, 0, 1e4); }
+    return x;
+  }
+  calcola() {
+    const s = this.s, es = s.modo === 'esistente', luogo = this.luogo = A.leggi(trovaComune(s.comune)), kwp = this.val('kwp', 0, 200), cap = this.val('cap', 0, 60), ombre = this.val('ombre', 0, 90) / 100;
+    const chP = JSON.stringify([kwp, s.incl, s.az, ombre, s.resa, s.pvgis, s.pvgisKwp, s.comune, s.falde, s.falde !== 'una' && [s.incl2, s.az2, s.quota2]]);
+    if (this.memo.chP !== chP) {
+      const scala = s.pvgis && s.pvgisKwp ? kwp / s.pvgisKwp : 1;
+      const q2 = s.falde === 'una' ? 0 : this.val('quota2', 5, 95) / 100, f1 = { kwp: kwp * (1 - q2), incl: this.val('incl', 0, 90), az: this.val('az', 0, 360) }, f2 = { kwp: kwp * q2, incl: this.val('incl2', 0, 90), az: this.val('az2', 0, 360) }, falde = q2 ? [f1, f2] : [f1];
+      this.memo.pv = M.produzione(this.meteo, { falde, ombre, pvgisMesi: s.pvgis ? s.pvgis.map(x => x * scala) : null, resaAnnua: s.resa > 0 ? s.resa * (1 - ombre) : null }); this.memo.chP = chP;
+      this.memo.b33 ||= M.produzione(this.meteo, { falde: [{ kwp: 1, incl: 33, az: 180 }] }).mesi; 
+      const una = (f, o) => G.adatta(A, luogo, M.produzione(this.meteo, { falde: [f], ombre: o }), f.incl, f.az, this.memo.b33), calcolata = !s.pvgis && !(s.resa > 0), parti = q2 && kwp > 0 ? falde.map(f => una(f, ombre).ore) : null;
+      if (calcolata) { if (parti) { const ore = parti[0].map((x, i) => x + parti[1][i]); this.memo.pv = { ...this.memo.pv, ore, mesi: M.perMese(ore), anno: M.somma(ore) }; } else this.memo.pv = una(f1, ombre); }
+      this.memo.mista = parti ? Q.stringaMista(parti[0], parti[1], 1 - q2, q2) : null;
+    }
+    const ideale = this.memo.pv, mista = s.falde === 'dueS' ? this.memo.mista : null, perdOrient = mista ? mista.perdita : 0, scalaPv = f => { const ore = ideale.ore.map(f); return { ...ideale, ore, mesi: M.perMese(ore), anno: M.somma(ore) }; };
+    const semplice = mista ? scalaPv((x, i) => x * mista.k[i]) : ideale, nTot = Math.max(1, Math.round(kwp * 1000 / this.opz('wp', 450, 100, 800))), nOmb = Math.min(nTot, Math.round(this.opz('nOmbra', Math.ceil(nTot / 3), 1, 400))), nOtt = k => k === 'tigoSel' ? nOmb : nTot;
+    const oGua = k => ({ ombre, perdOrient, quota: nOtt(k) / nTot, risolve: k !== 'tigoSel', recupero: this.val('recOmbre', 0, 100) / 100 }), conOtt = k => { const o = oGua(k), t = (1 + Q.guadagno(o)) * (1 - perdOrient); return scalaPv(x => x * t); };
+    const scOtt = es || s.ottim === 'no' ? null : s.ottim, pvN = scOtt ? conOtt(scOtt) : semplice, annuo = this.val('annuo', 100, 1e6), sp = this.val('sposta', 0, 15);
+    const L0 = this.consumiReali || M.consumi({ profilo: M.b64u16(DATI.profili[s.regione][s.contratto]), annuo }), Lsp = q => q > 0 ? M.spostaCarichi(L0, q) : L0;
+    const prezzi = { acquisto: this.val('acquisto'), vendita: this.val('vendita'), aumento: this.val('aumento', -10, 15) / 100 };
+    if (s.prezzoModo === 'fasce') { prezzi.f1 = this.val('f1'); prezzi.f23 = this.val('f23'); }
+    const oggi = new Date().getFullYear();
+    if (es && s.ssp) { prezzi.ssp = this.val('sspVal'); prezzi.anniSsp = Math.max(0, this.val('sspAnno') - oggi); }
+    const fisco = { aliquota: FISCO[s.fisco][1], tetto: 96000, irpefDisponibile: this.val('irpef'), irpefVendita: this.val('irpefV', 0, 43) / 100 };
+    const comune = { prezzi, fisco }, oC = { ...this.opzComputo(kwp), ottim: scOtt ? { tipo: scOtt === 'se' ? 'se' : 'tigo', n: nOtt(scOtt) } : null }, contributo = this.val('contributo', 0, 1e6), all = K.allaccioBatteria({ ...oC, esistente: es }), costoB = b => b ? b.nom * b.eurKWh + all.totale : 0, bat = this.batteria(s.tec, cap);
+    const soloBat = (pv, L, b, p = prezzi) => b && M.valuta({ ...comune, prezzi: p, consumi: L, prima: { pv }, dopo: { pv, batteria: b }, costi: { totale: costoB(b) }, anni: Math.max(1, Math.round(M.vitaBatteria(b, M.simula(pv, L, b).cicli))) });
+    const comp = es || s.costoModo === 'forfait' ? null : K.computo(oC), costoPv = comp ? comp.totale : es ? 0 : kwp * this.val('eurKwp') + (scOtt ? K.ottimizzatori(oC, oC.ottim.tipo, oC.ottim.n).totale : 0);
+    const R = { es, bat, prezzi, pvN, comp, all, costoPv };
+    const etaMan = es ? Math.max(0, oggi - this.val('anno', 1995, 2027)) : 0, nMod = comp ? comp.d.n : Math.max(1, Math.ceil(kwp * 1000 / this.opz('wp', 450, 100, 800)));
+    R.man = K.manutenzione({ n: nMod, kwp, eta: etaMan, etaInv: es && s.annoInv !== '' ? Math.max(0, oggi - this.val('annoInv', 1995, 2027)) : etaMan, visita: this.val('visita'), ogni: this.opz('ogni', 0, 1, 10), lavaggio: this.val('lavaggio'), lavaggi: this.val('lavaggi', 0, 6), danni: s.danni, polizza: this.val('polizza'), inverter: this.val('inverter'), vitaInv: this.val('vitaInv', 5, 25), totale: s.manTot === '' ? null : this.val('manTot') }); R.etaMan = etaMan;
+    const tutte = { manutenzione: R.man.annua, inverterAnni: R.man.inverterAnni, inverter: R.man.inverter }, spese = es && !s.manConta ? {} : tutte;
+    let caso, partenza;                                          // caso(batteria, prezzi, fattore) -> valutazione dell'investimento scelto
+    if (!es) {
+      const L = Lsp(sp); R.L = L; R.pvBase = pvN.ore;
+      const costo = b => costoPv + costoB(b);
+      caso = (b, p = prezzi, fattore = 1, C = null) => M.valuta({ ...comune, prezzi: p, fattore, consumi: L0, consumiDopo: L, prima: {}, dopo: { pv: pvN.ore, batteria: b }, costi: { totale: C ?? costo(b), contributo, ...spese, sostBatteria: costoB(b) } });
+      partenza = b => costo(b);
+    } else {
+      const eta = Math.max(0, oggi - this.val('anno', 1995, 2027)), mis = s.misurati.map(x => x === '' ? null : x);
+      const d = M.diagnosi({ attesiMesi: pvN.mesi, misuratiMesi: mis, eta, stringhe: this.val('stringhe', 1, 50) }); R.diag = d;
+      const kAtt = d.indice != null ? Math.min(1.2, d.indice) * Math.pow(.995, eta) : Math.pow(.995, eta);
+      const persa = d.indice != null ? Math.max(0, 1 - d.indice) : 0, kRec = kAtt + persa * Math.pow(.995, eta) * this.val('recupero', 0, 100) / 100;
+      const pvA = pvN.ore.map(x => x * kAtt), pvR = pvN.ore.map(x => x * kRec); R.pvBase = pvA; R.persa = persa;
+      const q = sp > 0 ? sp : 2, tipi = {
+        batteria: b => ({ dopo: { pv: pvA, batteria: b }, L: L0, C: costoB(b) }), recupero: () => ({ dopo: { pv: pvR }, L: L0, C: persa > 0 ? this.val('costoRec') : 0 }),
+        sposta: () => ({ dopo: { pv: pvA }, L: Lsp(q), C: 0 }), tutto: b => ({ dopo: { pv: persa > 0 ? pvR : pvA, batteria: b }, L: Lsp(q), C: costoB(b) + (persa > 0 ? this.val('costoRec') : 0) }) };
+      const fai = (t, b, p = prezzi, fattore = 1, C = null, sp = spese) => { const x = tipi[t](b); return M.valuta({ ...comune, prezzi: p, fattore, consumi: L0, consumiDopo: x.L, prima: { pv: pvA }, dopo: x.dopo, costi: { ...sp, contributo, totale: C ?? x.C, sostBatteria: t === 'batteria' || t === 'tutto' ? costoB(b) : 0 } }); };
+      caso = (b, p, f, C, sp) => fai(s.interv, b, p, f, C, sp); partenza = b => tipi[s.interv](b).C; R.L = tipi[s.interv](bat).L; R.q = q;
+      R.interventi = Object.keys(tipi).map(t => ({ t, v: fai(t, bat, prezzi, 1, null, {}) }));
+    }
+    const X = s.preventivo > 0 ? s.preventivo : null;
+    R.costoStimato = partenza(bat); R.v = caso(bat, prezzi, 1, X); R.prud = caso(bat, prezzi, .9, X);
+    if (es) R.conMan = caso(bat, prezzi, 1, X, tutte);
+    const usaB = !es || s.interv === 'batteria' || s.interv === 'tutto', capC = cap > 0 ? cap : 5;
+    R.usaB = usaB;
+    R.tec = ['no', ...Object.keys(M.BATTERIE)].map(k => { const b = k === 'no' ? null : this.batteria(k, capC); return { k, b, v: k === s.tec && X ? R.v : es ? (b ? M.valuta({ ...comune, consumi: L0, prima: { pv: R.pvBase }, dopo: { pv: R.pvBase, batteria: b }, costi: { totale: costoB(b), sostBatteria: costoB(b) } }) : null) : caso(b), solo: soloBat(R.pvBase, R.L, b) }; });
+    R.capC = capC;
+    const tb = s.tec === 'no' ? 'lfp' : s.tec; R.tb = tb;
+    R.taglie = [2.5, 5, 7.5, 10, 15, 20].map(c => { const b = this.batteria(tb, c); return { c, v: soloBat(R.pvBase, R.L, b) }; });
+    /* ottimizzatori: spesa in piu' ed energia in piu' rispetto alla stessa stringa senza */
+    const pvS = es ? R.pvBase : semplice.ore, kEs = es && semplice.anno > 0 ? M.somma(R.pvBase) / semplice.anno : 1, o0 = { ...oC, ottim: null }, ric = 1 + (oC.ricarico ?? 0), dInv = comp && !(s.pz && s.pz.inverter != null) ? (K.inverterSe(comp.d.pInv) - K.PREZZI.inverterFisso - K.PREZZI.inverterKw * comp.d.pInv) * ric * 1.1 : 0, pI = Math.max(3, kwp / 1.25);
+    R.ott = kwp > 0 && ideale.anno > 0 ? Object.keys(Q.OTTIM).map(k => { const n = nOtt(k), extra = K.ottimizzatori(o0, k === 'se' ? 'se' : 'tigo', n).totale + (k !== 'se' ? 0 : es ? (K.inverterSe(pI) + 4 * o0.costoOra) * ric * 1.1 : dInv), pv = conOtt(k).ore.map(x => x * kEs); return { k, n, extra, kwh: M.somma(pv) - M.somma(pvS), g: Q.guadagno(oGua(k)), v: M.valuta({ ...comune, consumi: R.L, prima: { pv: pvS, batteria: bat }, dopo: { pv, batteria: bat }, costi: { totale: Math.max(0, extra) } }) }; }) : [];
+    R.ombre = ombre; R.perdOrient = perdOrient; R.nOmb = nOmb; R.nTot = nTot; R.oGua = oGua; R.kwhPrima = M.somma(pvS); R.stringaSola = this.memo.mista && s.falde !== 'una' ? this.memo.mista.perdita : 0;
+    /* Bluetti: nel nuovo prende il posto di inverter e batteria, nell'esistente si aggiunge */
+    const invRiga = comp ? comp.righe.find(x => x.cod === 'inverter').tot * ric * 1.1 : es ? 0 : 1000 * ric * 1.1, valB = (b, sost, tot) => M.valuta({ ...comune, consumi: es ? R.L : L0, consumiDopo: R.L, prima: es ? { pv: R.pvBase } : {}, dopo: { pv: R.pvBase, batteria: b }, costi: { ...(es ? {} : tutte), contributo: 0, totale: tot, sostBatteria: sost } });
+    const capB = cap > 0 ? cap : 5; R.blu = kwp > 0 ? ['ep760', 'ep600', ...(capB >= 10 ? ['ep2000'] : [])].map(k => { const x = Q.bluetti(k, capB), base = (es ? 0 : costoPv - invRiga) + all.totale; return { x, base, v: valB(x.batteria, x.ricambio, base + x.prezzo) }; }) : [];
+    if (R.blu.length) { const b = this.batteria('lfp', R.blu[0].x.nom, true); R.bluRif = { b, v: valB(b, costoB(b), (es ? 0 : costoPv) + costoB(b)) }; for (const y of R.blu) { let lo = 0, hi = 2e4; const al = fisco.aliquota; const annua = y.v.flussi.slice(1).reduce((a, f, i) => a + f / Math.pow(1.03, i + 1), 0) - y.v.detrazioneAnnua * [...Array(10)].reduce((a, _, i) => a + 1 / Math.pow(1.03, i + 1), 0), fatt = [...Array(10)].reduce((a, _, i) => a + 1 / Math.pow(1.03, i + 1), 0) / 10; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2, C = y.base + m, van = -C + annua + Math.min(C * al / 10, fisco.irpefDisponibile) * 10 * fatt; if (van > R.bluRif.v.van) lo = m; else hi = m; } y.pari = lo; } }
+    const rap = f => { const p = { ...prezzi }; for (const k of ['acquisto', 'f1', 'f23']) if (p[k] != null) p[k] = f(p[k]); return p; };
+    const giu = 0.144 * 1.1;
+    R.scen = [['Basso, come a inizio 2026', rap(x => Math.max(.05, x - giu))], ['Quello che paghi oggi', prezzi], ['Più alto del 20%', rap(x => x * 1.2)]].map(([t, p]) => ({ t, p, v: caso(bat, p, 1, X), solo: soloBat(R.pvBase, R.L, bat, p) }));
+    /* quanto si muove il rientro cambiando un dato alla volta */
+    if (R.v.investimento > 0) {
+      const conPv = (kp, kc) => { const L = R.L.map(x => x * kc); return M.valuta({ ...comune, consumi: L0.map(x => x * kc), consumiDopo: L, prima: {}, dopo: { pv: pvN.ore.map(x => x * kp), batteria: bat }, costi: { totale: X ?? partenza(bat), contributo, ...spese, sostBatteria: costoB(bat) } }).rientro; };
+      const spM = k => ({ ...spese, manutenzione: t => R.man.annua(t) * k, inverter: spese.inverter * k }), C0 = X ?? R.costoStimato, sens = [['Prezzo dell’energia ±20%', caso(bat, rap(x => x * 1.2), 1, X).rientro, caso(bat, rap(x => x * .8), 1, X).rientro], ['Spesa iniziale ±15%', caso(bat, prezzi, 1, C0 * .85).rientro, caso(bat, prezzi, 1, C0 * 1.15).rientro]];
+      if (!es) { sens.push(['Produzione ±10%', conPv(1.1, 1), conPv(.9, 1)], ['Consumi di casa ±20%', conPv(1, 1.2), conPv(1, .8)]); const man = k => M.valuta({ ...comune, consumi: L0, consumiDopo: R.L, prima: {}, dopo: { pv: pvN.ore, batteria: bat }, costi: { totale: C0, contributo, ...spM(k), sostBatteria: costoB(bat) } }).rientro; sens.push(['Manutenzione e inverter ±50%', man(.5), man(1.5)]); }
+      const w = x => (x[2] ?? 26) - (x[1] ?? 26); R.sens = sens.sort((a, b) => w(b) - w(a));
+    } else R.sens = null;
+    R.serie = M.simula(R.v.dopo.pv > 0 ? (es && (s.interv === 'recupero' || s.interv === 'tutto') && R.persa > 0 ? R.pvBase.map(x => x * R.v.dopo.pv / M.somma(R.pvBase)) : R.pvBase) : new Float64Array(M.ORE), R.L, usaB ? bat : null, { serie: true }).serie;
+    R.valMarg = null;
+    /* quanto vale oggi un kWh in piu' prodotto: serve a confrontare i moduli */
+    const bol = e => e.prelievo * (prezzi.f1 != null ? (prezzi.f1 + 2 * prezzi.f23) / 3 : prezzi.acquisto) - e.immissione * prezzi.vendita * (1 - fisco.irpefVendita), pvB = R.pvBase, tot = M.somma(pvB), pv5 = pvB.map(x => x * 1.05);
+    R.risparmioImpianto = tot > 0 ? bol(M.simula(new Float64Array(M.ORE), R.L, null)) - bol(M.simula(pvB, R.L, null)) : 0;
+    if (kwp > 0 && tot > 0) R.valMarg = (bol(M.simula(pvB, R.L, bat)) - bol(M.simula(pv5, R.L, bat))) / (tot * .05);
+    if (!es && kwp > 0 && tot > 0) { this.memo.cella ||= G.cellaMedia(this.meteo); R.mod = G.confrontaModuli({ c: luogo, rif: A.rif, cella: this.memo.cella, mesi: pvN.mesi, resa: pvN.anno / kwp, valore: R.valMarg, kwp, area: this.val('area') || null, incl: this.val('incl', 0, 90), ricarico: (1 + this.val('ricarico', 0, 100) / 100) * 1.1 }); }
+    this.ris = R;
+    if (s.modo === 'calore') { R.calore = TV.calcola({ s, vista: this, luogo, M, G, C: window.CaloreSolare, A, R, L0, prezzi, fisco, bat, costoSole: partenza(bat), spese, FISCO }); }
+    this.mostra();
+  }
+  luogoVista() {
+    const R = this.ris, c = this.luogo, $ = id => this.$(id), te = G.tProgetto(A, c), nv = G.neve(c), incl = this.val('incl', 0, 90), kw = this.val('kwp', 0, 200), resa = kw > 0 ? R.pvN.anno / kw : null, calore = this.s.modo === 'calore';
+    $('t-luogo').textContent = calore ? `${c.nome}: ${n0.format(c.gg)} gradi giorno, zona ${c.zona}` : resa ? `A ${c.nome} un kWp produce ${n0.format(resa)} kWh l’anno` : `Il clima di ${c.nome}`;
+    const p = c.pvgis, inc = Math.max(5, Math.round(p.varia * 100));
+    $('p-luogo').textContent = calore ? 'Da qui vengono la potenza che serve nel giorno più freddo e l’energia di tutto l’inverno.' : this.s.pvgis || this.s.resa > 0 ? 'Uso la resa che hai inserito tu.' : `Con il tuo tetto, prima delle ombre. Il totale è tarato sui punti PVGIS vicini, scarto possibile circa ${inc}%.` + (c.quota > 400 || p.varia > .06 ? ' Qui i rilievi fanno molta differenza: usa il file PVGIS del punto esatto.' : '') + (p.km > 40 ? ' Il punto PVGIS più vicino è lontano: consideralo un valore di massima.' : '');
+    const riq = (b, t) => `<div class="segn"><b>${b}</b><span>${t}</span></div>`;
+    $('luogo-t').innerHTML = riq(`${n0.format(p.resa)} kWh/kWp`, 'resa PVGIS a sud, inclinazione migliore') + riq(`${n1.format(te.t).replace(',0', '')} °C`, te.dq > 200 ? `temperatura di progetto: ${te.base} °C a ${te.da}, corretta per la quota` : 'temperatura di progetto invernale') + riq(`${n1.format(c.t[6])} °C`, 'media di luglio: scalda i moduli') + riq(`${n0.format(G.tettoNeve(c, incl) * 100)} kg/m²`, `neve sul tetto a ${n0.format(incl)}°, zona ${nv.zona}, ${n0.format(c.quota)} m${nv.fuori ? '. Oltre 1.500 m serve uno studio locale' : ''}`);
+    const asp = this.val('az', 0, 360) - 180, u = `https://re.jrc.ec.europa.eu/api/v5_3/PVcalc?lat=${c.lat}&lon=${c.lon}&peakpower=1&loss=14&angle=${incl}&aspect=${asp}&outputformat=json&browser=1`;
+    $('pvgis-l').innerHTML = calore ? '' : `${new Date() < new Date(2027, 0, 4) ? 'PVGIS risulta fuori servizio fino al 3 gennaio 2027. Quando torna, ' : 'Per il valore ufficiale '}scarica il ${L(u, 'file PVGIS per ' + c.nome)} e caricalo in “Impianto fotovoltaico”: prende il posto della stima. Il collegamento contiene solo le coordinate del comune, non il tuo indirizzo.`;
+  }
+  manVista() {
+    const R = this.ris, m = R.man, s = this.s, $ = id => this.$(id), q = R.risparmioImpianto > 0 ? m.media / R.risparmioImpianto : null;
+    $('t-man').textContent = `Mantenere l’impianto costa ${eur(m.media)} l’anno`;
+    $('p-man').textContent = `Media su 25 anni, cambio dell’inverter compreso${q != null ? `: è il ${pct(q)} dei ${eur(R.risparmioImpianto)} che i pannelli ti fanno risparmiare ogni anno senza batteria` : ''}. ` + (R.es ? (s.manConta ? 'La metto tutta a carico dell’intervento, come hai scelto.' : `La paghi con o senza l’intervento, quindi il rientro in alto non la comprende. Mettendola tutta a suo carico: ${R.conMan.rientro == null ? 'non rientri in 25 anni' : anniT(R.conMan.rientro)}.`) + (m.inverterAnni[0] <= 2 ? ` L’inverter ha ormai superato i ${this.val('vitaInv', 5, 25) - 2} anni: metto il cambio subito.` : '') : 'È già nel rientro in alto.');
+    $('man-t').innerHTML = '<thead><tr><th>Voce</th><th>Primo anno</th><th>In 25 anni</th></tr></thead><tbody>' + (s.manTot !== '' ? `<tr><td>Contratto annuo<small>tutto compreso</small></td><td data-l="Primo anno">${eur(m.primo)}</td><td data-l="In 25 anni">${eur(m.primo * 25)}</td></tr>` : m.voci.map(x => { const t = x.id === 'guasti' ? m.totale - m.inverterAnni.length * m.inverter - 25 * m.voci.slice(0, 3).reduce((a, y) => a + y.anno, 0) : x.anno * 25; return `<tr><td>${x.nome}<small>${x.nota}</small></td><td data-l="Primo anno">${eur(x.anno)}</td><td data-l="In 25 anni">${eur(t)}</td></tr>`; }).join(''))
+      + `<tr><td>Usura dell’inverter<small>${m.inverterAnni.length ? 'cambio ' + m.inverterAnni.map(t => t === 1 ? 'il primo anno' : `dopo ${t} anni`).join(' e ') : 'nessun cambio in 25 anni'}</small></td><td data-l="Primo anno">${eur(m.inverterAnni.includes(1) ? m.inverter : 0)}</td><td data-l="In 25 anni">${eur(m.inverterAnni.length * m.inverter)}</td></tr><tr class="scelta"><td>Totale</td><td data-l="Primo anno">${eur(m.primo + (m.inverterAnni.includes(1) ? m.inverter : 0))}</td><td data-l="In 25 anni">${eur(m.totale)}</td></tr></tbody>`;
+  }
+  modVista() {
+    const x = this.ris.mod, $ = id => this.$(id); $('s-mod').hidden = !x; if (!x) return;
+    const b = x.migliore, c = this.luogo, lim = this.val('area') > 0;
+    if (!b) { $('t-mod').textContent = lim ? 'Su questa superficie non entra nemmeno un modulo' : 'Nessuno di questi moduli regge la neve prevista'; $('p-mod').textContent = lim ? 'Controlla la superficie di tetto utile.' : 'Servono moduli o fissaggi per carichi più alti: sentine il produttore.'; }
+    else {
+      const altri = x.righe.filter(y => y !== b && y.reggeNeve && y.n > 0), g = y => lim ? y.netto : y.netto / y.kwp * b.kwp, dopo = altri[0], ultimo = altri[altri.length - 1], gar = y => parseInt(y.gar, 10), lunga = altri.filter(y => gar(y) > gar(b)).sort((p, q) => g(q) - g(p))[0];
+      $('t-mod').textContent = `Per ${c.nome} conviene ${b.nome}`;
+      $('p-mod').textContent = `${lim ? 'Su questo tetto' : 'A parità di potenza'} è quello che lascia più guadagno in 25 anni` + (dopo ? `: ${eur(g(b) - g(dopo))} più di ${dopo.nome}${g(b) - g(dopo) < 150 ? ', cioè sono quasi alla pari' : ''}${ultimo !== dopo ? `, e ${eur(g(b) - g(ultimo))} più di ${ultimo.nome}` : ''}` : '') + '. ' + (lunga && g(b) - g(lunga) < 300 ? `Per ${eur(g(b) - g(lunga))} in meno, ${lunga.nome} dà ${gar(lunga)} anni di garanzia sul prodotto invece di ${gar(b)}: è l’alternativa più prudente. ` : '') + (x.tCella > 38 ? `Qui i moduli lavorano in media a ${n0.format(x.tCella)} °C, quindi un coefficiente di temperatura basso aiuta. ` : `Qui i moduli lavorano in media a ${n0.format(x.tCella)} °C: il caldo pesa poco. `) + `La differenza di resa tra il migliore e il peggiore è solo ${n1.format((Math.max(...x.righe.map(y => y.resa)) / Math.min(...x.righe.map(y => y.resa)) - 1) * 100)}%: decide soprattutto il prezzo.`;
+    }
+    $('mod-t').innerHTML = '<thead><tr><th>Modulo</th><th>Efficienza</th><th>Per ogni °C</th><th>Resa qui</th><th>Moduli</th><th>Costo</th><th>Garanzia</th><th></th></tr></thead><tbody>' + x.righe.map(y => `<tr class="${y === b ? 'scelta' : ''}"><td>${y.nome}<small>${y.tec}; durata: ${y.pvel}${y.reggeNeve ? '' : `; <span class="no">neve oltre i ${n0.format(y.portata * 100)} kg/m² ammessi</span>`}</small></td><td data-l="Efficienza">${n1.format(y.eff)}%</td><td data-l="Per ogni °C">−${n3.format(-y.gP)}%</td><td data-l="Resa qui">${n0.format(y.resa)} kWh/kWp</td><td data-l="Moduli">${y.n}, ${n3.format(y.kwp)} kWp</td><td data-l="Costo">${eur(y.costo)}</td><td data-l="Garanzia">${y.gar} anni</td><td data-l="Computo"><button type="button" class="bott mini" data-m="${y.id}">Usa</button></td></tr>`).join('') + '</tbody>';
+    if (!$('mod-n').textContent.includes('ora nel computo') || this.s.pz.modulo == null) $('mod-n').textContent = 'Durata: prove Kiwa PVEL 2026. Garanzia: prodotto / potenza. Costo: soli moduli, con ricarico e IVA. I prezzi di Jinko e REC sono indicativi. Non ho usato i test di resa sul campo: li pagano i produttori e si contraddicono (dal +2,4% per i contatti posteriori al +5% per i TOPCon). Neve: verifica semplice con coefficiente 1,5; il vento lo verifica il progettista.';
+  }
+  mostra() {
+    this.luogoVista(); if (this.s.modo === 'calore') return TV.mostra(this, this.ris.calore, { eur, pct, kwh, anniT, n0, n1, n3, nomeC });
+    const R = this.ris, v = R.v, s = this.s, $ = id => this.$(id), T = (id, t) => $(id).textContent = t;
+    const zero = v.investimento <= 0;
+    $('frase').innerHTML = (zero ? (v.risparmioAnno1 > 1 ? `Senza spendere risparmi ${eur(v.risparmioAnno1)} l’anno` : 'Nessun investimento da valutare') : v.rientro == null ? `Investi ${eur(v.investimento)}: in 25 anni non rientri` : `Investi ${eur(v.investimento)}, rientri in ${anniT(v.rientro)}`)
+      + `<small>${zero ? 'Scegli un intervento con un costo per vedere il rientro.' : `Prudente: ${anniT(R.prud.rientro)}. Con l’energia a ${s.prezzoModo === 'fasce' ? n3.format(R.prezzi.f1) + ' / ' + n3.format(R.prezzi.f23) : n3.format(R.prezzi.acquisto)} €/kWh${s.preventivo > 0 ? '' : s.costoModo === 'computo' && !R.es ? ' e il computo qui sotto' : ' e costi stimati'}. ${this.val('contributo') > 0 ? 'Contributo già tolto. ' : ''}${R.es ? `A parte, mantenere l’impianto costa ${eur(R.man.media)} l’anno.` : 'Manutenzione compresa.'}`}</small>`;
+    const eff = v.dopo.efficienzaReale;
+    $('cifre').innerHTML = [[eur(v.risparmioAnno1), 'risparmio il primo anno'], [eur(v.van), 'guadagno in 25 anni, attualizzato al 3%'], [pct(v.dopo.autosufficienza), 'del consumo coperto dal sole'], [eff == null ? 'nessuna' : pct(eff), eff == null ? 'batteria' : 'resa reale della batteria']].map(([b, t]) => `<div><b>${b}</b>${t}</div>`).join('');
+    T('t-cum', zero ? 'Nessuna spesa da recuperare' : v.rientro == null ? 'La spesa non si recupera in 25 anni' : `${[8, 11].includes(Math.ceil(v.rientro)) ? 'Dall’' : 'Dal '}${Math.ceil(v.rientro)}° anno guadagni`);
+    const det = v.detrazioneAnnua;
+    T('p-cum', `Ogni anno contano ${eur(v.risparmioAnno1)} di bolletta in meno${det > 0 ? ` e, per 10 anni, ${eur(det)} di detrazione` : ''}.` + (v.detrazionePersa > 1 ? ` Perdi ${eur(v.detrazionePersa)} di detrazione perché l’IRPEF non basta.` : '') + (v.vitaBatteria && v.vitaBatteria < 25 && R.usaB && R.bat ? ` Nel conto c’è anche una nuova batteria ogni ${v.vitaBatteria} anni.` : '') + (v.rientro > 0 && v.rientroStabile !== v.rientro ? (v.rientroStabile == null ? ' Attenzione: ricomprando la batteria il saldo torna sotto zero e a 25 anni sei in perdita.' : ` Attenzione: una sostituzione riporta il saldo sotto zero; il pareggio definitivo arriva dopo ${anniT(v.rientroStabile)}.`) : ''));
+    this.computoVista(); this.manVista(); this.modVista(); this.altVista();
+    /* tecnologie */
+    const righe = R.tec.map(x => {
+      const no = x.k === 'no'; if (no && R.es) return '';
+      const sr = no ? '' : x.solo.rientro == null ? '<span class="no">non rientra</span>' : `<span class="si">${anniT(x.solo.rientro)}</span>`;
+      return `<tr class="${x.k === s.tec ? 'scelta' : ''}"><td>${no ? 'Senza batteria' : M.BATTERIE[x.k].breve}${x.b ? `<small>${n0.format(x.b.eurKWh)} €/kWh, vita ${x.v.vitaBatteria ?? x.solo.vitaBatteria} anni</small>` : ''}</td><td data-l="Investimento">${eur(x.v.investimento)}</td><td data-l="Risparmio l’anno">${eur(x.v.risparmioAnno1)}</td><td data-l="Consumo coperto">${pct(x.v.dopo.autosufficienza)}</td><td data-l="Resa reale">${no ? '–' : pct(x.v.dopo.efficienzaReale)}</td>${R.es ? '' : `<td data-l="Rientro impianto">${anniT(x.v.rientro)}</td>`}<td data-l="Rientro sola batteria">${no ? '–' : sr}</td></tr>`;
+    }).join('');
+    $('tec-t').innerHTML = `<thead><tr><th>Con ${n1.format(R.capC)} kWh</th><th>Investimento</th><th>Risparmio l’anno</th><th>Consumo coperto</th><th>Resa reale</th>${R.es ? '' : '<th>Rientro impianto</th>'}<th>Rientro sola batteria</th></tr></thead><tbody>${righe}</tbody>`;
+    const ok = R.tec.filter(x => x.b && x.solo.rientro != null).sort((a, b) => a.solo.rientro - b.solo.rientro);
+    T('p-tec', ok.length ? `A questi costi la batteria che si ripaga prima è ${M.BATTERIE[ok[0].k].breve}, in ${anniT(ok[0].solo.rientro)}.` : 'A questi costi e prezzi nessuna batteria si ripaga da sola prima di esaurirsi.');
+    /* taglie */
+    const mx = Math.max(1, ...R.taglie.map(x => x.v.risparmioAnno1)), buone = R.taglie.filter(x => x.v.rientro != null).sort((a, b) => a.v.rientro - b.v.rientro);
+    T('t-taglia', buone.length ? `La taglia che rientra prima è ${n1.format(buone[0].c)} kWh` : 'Nessuna taglia si ripaga da sola');
+    $('taglie').innerHTML = R.taglie.map(x => `<div class="riga ${x.c === R.capC && s.tec !== 'no' ? 'scelta' : ''}"><span>${n1.format(x.c)} kWh</span><span class="b" style="width:${Math.max(0, x.v.risparmioAnno1) / mx * 100}%"></span><span>${eur(x.v.risparmioAnno1)}/anno, ${x.v.rientro == null ? '<span class="no">non rientra</span>' : anniT(x.v.rientro)}</span></div>`).join('');
+    /* prezzi */
+    const conB = R.bat && R.usaB;
+    $('prezzi-t').innerHTML = `<thead><tr><th>Prezzo dell’energia</th><th>€/kWh</th><th>Risparmio l’anno</th><th>Rientro</th>${conB ? '<th>Rientro sola batteria</th>' : ''}</tr></thead><tbody>` + R.scen.map((x, i) => `<tr class="${i === 1 ? 'scelta' : ''}"><td>${x.t}</td><td data-l="€/kWh">${x.p.f1 != null ? n3.format(x.p.f1) + ' / ' + n3.format(x.p.f23) : n3.format(x.p.acquisto)}</td><td data-l="Risparmio l’anno">${eur(x.v.risparmioAnno1)}</td><td data-l="Rientro">${zero ? '–' : anniT(x.v.rientro)}</td>${conB ? `<td data-l="Sola batteria">${x.solo.rientro == null ? '<span class="no">non rientra</span>' : anniT(x.solo.rientro)}</td>` : ''}</tr>`).join('') + '</tbody>';
+    T('t-mesi', `Il sole copre il ${pct(v.dopo.autosufficienza)} dei consumi, ma non d’inverno`);
+    $('anni-t').innerHTML = '<thead><tr><th>Anno</th><th>Risparmio</th><th>Detrazione</th><th>Spese</th><th>Totale da inizio</th></tr></thead><tbody>' + v.dettaglio.map((d, i) => `<tr><td>${d.anno}</td><td>${eur(d.risparmio)}</td><td>${eur(d.detrazione)}</td><td>${eur(d.manutenzione + d.sostituzioni)}</td><td>${eur(v.cumulato[i + 1])}</td></tr>`).join('') + '</tbody>';
+    if (R.es) {
+      const d = R.diag;
+      T('t-diag', d.indice == null ? 'Il tuo impianto rende quanto dovrebbe?' : `Il tuo impianto rende il ${pct(d.indice)} dell’atteso`);
+      $('segnali').innerHTML = d.segnali.map(x => `<div class="segn"><h3>${x.titolo}</h3><p>${x.testo}</p></div>`).join('') + (d.persa > 0 && d.indice < .95 ? `<p>Nei mesi letti mancano ${kwh(d.persa)}.</p>` : '');
+      const nomi = { batteria: R.bat ? `Batteria ${R.bat.breve} da ${n1.format(R.bat.nom)} kWh` : 'Batteria (non scelta)', recupero: R.persa > 0 ? `Recuperare ${n0.format(this.val('recupero', 0, 100))}% della perdita` : 'Recuperare la resa (inserisci le letture)', sposta: `Spostare ${n1.format(R.q)} kWh al giorno a mezzogiorno`, tutto: 'Tutti insieme' };
+      $('t-int').innerHTML = '<thead><tr><th>Intervento</th><th>Spesa</th><th>Risparmio l’anno</th><th>Rientro</th></tr></thead><tbody>' + R.interventi.slice().sort((a, b) => (a.v.rientro ?? 99) - (b.v.rientro ?? 99) || b.v.risparmioAnno1 - a.v.risparmioAnno1).map(({ t, v: w }) => `<tr class="${t === s.interv ? 'scelta' : ''}"><td>${nomi[t]}</td><td data-l="Spesa">${eur(w.investimento)}</td><td data-l="Risparmio l’anno">${eur(w.risparmioAnno1)}</td><td data-l="Rientro">${w.risparmioAnno1 < 1 ? '–' : w.investimento <= 0 ? 'subito' : anniT(w.rientro)}</td></tr>`).join('') + '</tbody>';
+    }
+    this.grafici();
+  }
+  altVista() {
+    const R = this.ris, s = this.s, $ = id => this.$(id), T = (id, t) => $(id).textContent = t, si = x => x == null ? '<span class="no">non rientra</span>' : x <= 0 ? '<span class="si">subito</span>' : `<span class="si">${anniT(x)}</span>`, segno = x => (x > 0 ? '+' : x < 0 ? '−' : '') + n0.format(Math.abs(x));
+    $('s-ott').hidden = !R.ott.length; $('s-blu').hidden = !R.blu.length;
+    if (R.ott.length) {
+      const paga = R.ott.filter(x => x.v.risparmioAnno1 > 0 && x.v.rientro != null).sort((a, b) => b.v.van - a.v.van), meglio = paga[0], buono = meglio && meglio.v.van > 0, art = n => (n === 8 || n === 11 || (n >= 80 && n < 90) ? 'l’' : 'il ') + n + '%';
+      T('t-ott', R.perdOrient > .01 ? 'Prima separa le due falde, poi pensa agli ottimizzatori' : buono && meglio.v.rientro <= 10 ? 'Con le tue ombre gli ottimizzatori convengono' : buono ? 'Gli ottimizzatori si ripagano, ma con poco guadagno' : 'Qui gli ottimizzatori non si ripagano');
+      const eco = R.ott[0], netto = eco.v.investimento - eco.v.detrazioneAnnua * 10, val = R.risparmioImpianto > 0 && eco.kwh > 0 ? eco.v.risparmioAnno1 / eco.kwh : R.valMarg, soglia = val > 0 && R.kwhPrima > 0 ? Q.sogliaOmbre(netto / 23.5 / (val * R.kwhPrima), { ...R.oGua('tigoSel'), perdOrient: 0 }) : null;
+      T('p-ott', (R.ombre > 0 ? `Le ombre ti tolgono ${art(Math.round(R.ombre * 100))}. ` : 'Hai indicato zero ombre. ') + (R.perdOrient > .002 ? `Due orientamenti sulla stessa stringa ti fanno perdere un altro ${n1.format(R.perdOrient * 100)}%: lo eviti quasi senza spesa collegando ogni falda a un ingresso MPPT diverso dell’inverter. ` : R.stringaSola > .002 ? `Hai fatto bene a separare le falde: sulla stessa stringa perderesti il ${n1.format(R.stringaSola * 100)}%. ` : '') + (buono ? `${R.perdOrient > .01 ? 'Se un secondo ingresso non c’è, la scelta migliore è' : 'La scelta migliore è'} ${Q.OTTIM[meglio.k].breve}: ${eur(meglio.extra)} in più, ${eur(meglio.v.risparmioAnno1)} l’anno di risparmio, ${eur(meglio.v.van)} di guadagno in 25 anni.` : soglia == null ? 'Nemmeno con molte ombre il risparmio copre la spesa.' : R.ombre < soglia ? `Il più economico, solo sui moduli in ombra, comincia a ripagarsi quando le ombre tolgono almeno ${art(Math.ceil(soglia * 100))}.` : ''));
+      $('ott-t').innerHTML = '<thead><tr><th>Soluzione</th><th>Pezzi</th><th>Spesa in più</th><th>Energia l’anno</th><th>Risparmio l’anno</th><th>Rientro</th></tr></thead><tbody>' + R.ott.map(x => `<tr class="${!R.es && x.k === s.ottim ? 'scelta' : ''}"><td>${Q.OTTIM[x.k].nome}<small>Garanzia ${Q.OTTIM[x.k].garanzia}</small></td><td data-l="Pezzi">${x.n}</td><td data-l="Spesa in più">${eur(x.extra)}</td><td data-l="Energia l’anno">${segno(x.kwh)} kWh (${x.g < 0 ? '−' : '+'}${n1.format(Math.abs(x.g * 100))}%)</td><td data-l="Risparmio l’anno">${x.v.risparmioAnno1 < 0 ? '−' : ''}${eur(Math.abs(x.v.risparmioAnno1))}</td><td data-l="Rientro">${x.v.risparmioAnno1 <= 0 ? '<span class="no">non rientra</span>' : si(x.v.rientro)}</td></tr>`).join('') + '</tbody>';
+      T('ott-n', 'Restituiscono in media il 36% dell’energia persa per ombre e ne consumano circa l’1%. SolarEdge funziona solo con un ottimizzatore su ogni modulo e con il suo inverter; se aggiungi una batteria, controlla quali accetta. Non ho messo in euro due vantaggi: vedere ogni modulo dal telefono e abbassare la tensione sul tetto in caso di incendio.');
+    }
+    if (R.blu.length) {
+      const m = R.blu.slice().sort((a, b) => b.v.van - a.v.van)[0], rif = R.bluRif, d = m.v.van - rif.v.van, mono = R.blu[0];
+      T('t-blu', d > 0 ? `${m.x.nome} può rendere più di una batteria LFP, se è certificato` : 'Bluetti oggi rende meno di una batteria LFP');
+      T('p-blu', `${R.es ? 'Aggiunto al tuo impianto' : 'Prende il posto di inverter e batteria'}. ${d > 0 ? `${m.x.nome} lascia ${eur(d)} in più in 25 anni, ma vuole la trifase. ` : ''}In monofase c’è solo EP760: per pareggiare con una LFP da ${n1.format(rif.b.nom)} kWh il kit ${mono.pari > 50 ? `dovrebbe costare al massimo ${eur(mono.pari)}, non ${eur(mono.x.prezzo)}` : 'non basterebbe nemmeno regalato'}. Pesano il prezzo e il consumo a vuoto, circa ${n0.format(Q.BLU.vuotoW * 8.76)} kWh l’anno.`);
+      const riga = (n, sm, v, c, cei, sc) => `<tr class="${sc ? 'scelta' : ''}"><td>${n}<small>${sm}</small></td><td data-l="Capacità">${n1.format(c)} kWh</td><td data-l="Investimento">${eur(v.investimento)}</td><td data-l="Risparmio l’anno">${eur(v.risparmioAnno1)}</td><td data-l="Resa reale">${pct(v.dopo.efficienzaReale ?? 0)}</td><td data-l="Rientro">${si(v.rientro)}</td><td data-l="CEI 0-21">${cei}</td></tr>`;
+      $('blu-t').innerHTML = '<thead><tr><th>Sistema</th><th>Capacità</th><th>Investimento</th><th>Risparmio l’anno</th><th>Resa reale</th><th>Rientro</th><th>CEI 0-21</th></tr></thead><tbody>' + riga(R.es ? 'Batteria LFP' : 'Inverter ibrido e batteria LFP', 'la soluzione di confronto', rif.v, rif.b.nom, 'da chiedere', d <= 0) + R.blu.map(y => riga(y.x.nome, `${y.x.fase}, ${n1.format(y.x.kW)} kW, kit a ${eur(y.x.prezzo)}`, y.v, y.x.nom, y.x.cei, d > 0 && y === m)).join('') + '</tbody>';
+      T('blu-n', 'Senza il certificato CEI 0-21 del modello esatto il distributore non accetta la connessione: chiedilo prima di comprare. EP600 ed EP2000 richiedono una fornitura trifase. Resa 82% e consumo a vuoto sono dichiarati per EP600, li ho usati anche per gli altri; la durata è quella di una LFP comune, un’ipotesi a favore di Bluetti. In altri negozi ho visto kit EP760 a 6.500 € con 5 kWh e a 8.718 € con 20 kWh, su pagine senza data. Il vantaggio di Bluetti è la corrente di riserva durante i blackout, che qui non ha un valore in euro.');
+    }
+    $('s-sens').hidden = !R.sens;
+    if (R.sens) {
+      T('t-sens', `Il dato che sposta di più il rientro: ${R.sens[0][0].replace(/ ±.*/, '').toLowerCase()}`); const x = v => Math.min(25, v ?? 25) / 25 * 100;
+      $('sens').innerHTML = R.sens.map(([n, a, b]) => `<div class="riga sens"><span>${n}</span><span class="binario"><span class="b" style="margin-left:${x(a)}%;width:${Math.max(.6, x(b) - x(a))}%"></span></span><span>${a == null ? 'non rientra' : `da ${n1.format(a)} a ${b == null ? 'oltre 25' : n1.format(b)} anni`}</span></div>`).join('');
+    }
+  }
+  opzComputo(kwp) {
+    const s = this.s, x = (k, d, a, b) => this.opz(k, d, a, b), pres = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+    const mod = pres({ wp: x('wp', 450, 100, 800), voc: x('voc', undefined, 5, 100), vmp: x('vmp', undefined, 5, 100), isc: x('isc', undefined, 1, 30), imp: x('imp', undefined, 1, 30), bVoc: x('bVoc', undefined, -.6, 0), gP: x('gP', undefined, -.6, 0) });
+    return { kwp, tetto: s.tetto, fasi: +s.fasi, file: x('file', 0, 1, 20), passo: x('passo', 0, .2, 3), lDc: x('lDc', 15, 1, 200), lAc: x('lAc', 15, 1, 300), ore: x('ore', 0, 1, 1e4), costoOra: this.val('costoOra', 0, 200), ricarico: this.val('ricarico', 0, 100) / 100, pInv: x('pInv', 0, 1, 100), modulo: mod, prezzi: s.pz,
+      inverter: pres({ vMax: x('vMax', undefined, 50, 1500), mpptMin: x('mpptMin', undefined, 20, 1000), mpptMax: x('mpptMax', undefined, 50, 1500) }) };
+  }
+  righeComputo() {
+    const R = this.ris, conB = R.bat && R.usaB, righe = [...(R.comp ? R.comp.righe : []), ...(conB ? R.all.righe : [])], netto = righe.reduce((a, x) => a + x.tot, 0), ric = netto * this.val('ricarico', 0, 100) / 100, iva = (netto + ric) * .1;
+    const fine = [['Totale lavori, IVA esclusa', netto], ['Spese generali e utile', ric], ['IVA 10%', iva]]; if (conB) fine.push([`Batteria ${R.bat.breve} da ${n1.format(R.bat.nom)} kWh, IVA inclusa`, R.bat.nom * R.bat.eurKWh]);
+    if (!R.comp && !R.es) fine.push(['Fotovoltaico a forfait, IVA inclusa', R.costoPv]);
+    return { righe, fine, tot: fine.reduce((a, x) => a + x[1], 0) };
+  }
+  testoComputo() { const { righe, fine, tot } = this.righeComputo(), f = x => x.toFixed(2).replace('.', ','); return ['Voce\tQuantità\tUnità\tPrezzo €\tTotale €', ...righe.map(x => [x.voce, f(x.q), x.un, f(x.pu), f(x.tot)].join('\t')), ...fine.map(x => [x[0], '', '', '', f(x[1])].join('\t')), ['Investimento', '', '', '', f(tot)].join('\t'), ['Manutenzione, media annua su 25 anni', '', '', '', f(this.ris.man.media)].join('\t')].join('\n'); }
+  computoVista() {
+    const R = this.ris, $ = id => this.$(id), { righe, fine, tot } = this.righeComputo(), vedi = righe.length > 0; $('s-comp').hidden = !vedi; if (!vedi) return;
+    const ore = righe.filter(x => x.un === 'ore').reduce((a, x) => a + x.q, 0), c = R.comp, d = c && c.d;
+    $('t-comp').textContent = `Da dove vengono i ${eur(tot)}`;
+    const mano = righe.filter(x => x.un === 'ore').reduce((a, x) => a + x.tot, 0), el = righe.filter(x => /corrente|Allaccio/.test(x.gruppo) && x.un !== 'ore').reduce((a, x) => a + x.tot, 0), st = righe.filter(x => /Struttura/.test(x.gruppo)).reduce((a, x) => a + x.tot, 0);
+    $('p-comp').textContent = `${n0.format(ore)} ore uomo (${eur(mano)}), cavi e protezioni ${eur(el)}${st ? `, staffe e morsetti ${eur(st)}` : ''}, prima di spese generali e IVA.` + (this.s.preventivo > 0 ? ` Il rientro usa però il tuo preventivo di ${eur(this.s.preventivo)}.` : '') + (d && Math.abs(d.kwpReale - this.val('kwp', 0, 200)) > .02 ? ` Con ${d.n} moduli la potenza reale è ${n3.format(d.kwpReale)} kWp: usa questo valore nel campo Potenza.` : '');
+    const ok = (b, t) => `<span class="${b ? 'si' : 'no'}">${b ? 'Va bene' : 'Da rivedere'}</span>: ${t}`, riq = (t, p) => `<div class="segn"><h3>${t}</h3><p>${p}</p></div>`;
+    $('dimens').innerHTML = !d ? '' : (this.s.ottim === 'se' ? riq(`${d.n} moduli con ottimizzatore`, 'La tensione di stringa la regolano gli ottimizzatori: numero minimo e massimo di moduli per stringa sono nella scheda SolarEdge.') : riq(`${d.nS} ${d.nS > 1 ? 'stringhe' : 'stringa'} da ${[...new Set(d.st.lista)].join(' e ')} moduli`, ok(d.st.ok, `${n0.format(d.st.vocStringa)} V a −10 °C, limite ${d.inv.vMax} V; ${n0.format(d.st.vmpStringa)} V a 70 °C, minimo ${d.inv.mpptMin} V.`)))
+      + riq(`Cavo DC da ${d.dc.sezione} mm²`, ok(d.dc.ok, `porta ${n1.format(d.dc.portata)} A, ne servono ${n1.format(1.25 * d.mod.isc)} (1,25 × Isc). Caduta ${n1.format(d.dc.cdt)}%, limite 1%.`))
+      + riq(`Cavo AC da ${d.ac.sezione} mm²`, ok(d.ac.ok, `porta ${n1.format(d.ac.portata)} A a 45 °C, l’interruttore è da ${d.In ?? 'oltre 63'} A. Caduta ${n1.format(d.ac.cdt)}%, limite 1,5%.`))
+      + riq(`Interruttore da ${d.In ?? 'oltre 63'} A tipo A`, ok(d.In != null, `l’inverter da ${n1.format(d.pInv)} kW eroga ${n1.format(d.ib)} A, fino a circa ${n1.format(d.iMax)} A. La soglia del differenziale (30 o 300 mA) la indica il manuale dell’inverter.${d.spiEsterna ? ' Sopra 11,08 kW serve la protezione di interfaccia esterna.' : ''}`))
+      + riq(`${d.staffe} staffe, ${d.centrali + d.terminali} morsetti`, `${d.file} ${d.file > 1 ? 'file' : 'fila'}, ${n1.format(d.lato)} × ${n1.format(d.altezza)} m. Distanza e numero delle staffe vanno confermati con il calcolo di neve e vento del produttore.${d.lato > 15 ? ' Interrompi i profili ogni 15 m per la dilatazione.' : ''}`);
+    const firma = righe.map(x => x.gruppo + x.voce).join('|') + fine.map(x => x[0]).join('|'), t = $('comp-t'), quante = x => (x.un === 'ore' ? n1 : n0).format(x.q) + ' ' + x.un, e2 = x => n0.format(x) + '\u00a0€';
+    if (this.firma === firma && this.r.activeElement?.id?.startsWith('pz-')) { righe.forEach((x, i) => { t.querySelector('#q' + i).textContent = quante(x); t.querySelector('#k' + i).textContent = e2(x.tot); }); fine.forEach((x, i) => { t.querySelector('#f' + i).textContent = e2(x[1]); }); t.querySelector('#ftot').textContent = eur(tot); return; }
+    this.firma = firma; let g = '', h = '<thead><tr><th>Voce</th><th>Quantità</th><th>Prezzo €</th><th>Totale</th></tr></thead><tbody>';
+    righe.forEach((x, i) => { if (x.gruppo !== g) { g = x.gruppo; h += `<tr class="gr"><td colspan="4">${g}</td></tr>`; } h += `<tr><td>${x.voce}</td><td id="q${i}">${quante(x)}</td><td>${x.cod ? `<input id="pz-${x.cod}" type="number" inputmode="decimal" min="0" step="0.1" value="${+x.pu.toFixed(2)}" aria-label="Prezzo: ${x.voce}">` : n1.format(x.pu)}</td><td id="k${i}">${e2(x.tot)}</td></tr>`; });
+    h += '<tr class="gr"><td colspan="4">Totale</td></tr>' + fine.map((x, i) => `<tr><td colspan="3" style="text-align:left">${x[0]}</td><td id="f${i}">${e2(x[1])}</td></tr>`).join('') + `<tr class="tt"><td colspan="3" style="text-align:left">Investimento</td><td id="ftot">${eur(tot)}</td></tr></tbody>`; t.innerHTML = h;
+  }
+  grafici() {
+    const R = this.ris, v = R.v; if (this.s.modo === 'calore') return TV.grafici(this, R.calore);
+    this.linea(this.$('g-cum'), v.cumulato, R.prud.cumulato, v.rientro);
+    this.$('l-cum').innerHTML = '<span style="--c:var(--s1)">Con il prezzo di oggi</span><span style="--c:var(--grigio)">Prudente, 10% di risparmio in meno</span>';
+    const s = R.serie; this.pile(this.$('g-mesi'), [M.perMese(s.diretto), M.perMese(s.scarica), M.perMese(s.prelievo)], ['Dal sole', 'Dalla batteria', 'Dalla rete'], ['--s2', '--s3', '--s1']);
+    if (R.es) this.coppie(this.$('g-diag'), R.diag.mesi);
+  }
+  sugg(box, x, y, html) { const t = box.querySelector('.sugg'); if (!html) { t.style.display = 'none'; return; } t.innerHTML = html; t.style.display = 'block'; const w = t.offsetWidth / 2; t.style.left = Math.min(box.clientWidth - w, Math.max(w, x)) + 'px'; t.style.top = Math.max(t.offsetHeight, y - 8) + 'px'; }
+  scala(max) { const p = Math.pow(10, Math.floor(Math.log10(Math.max(1, max)))) / 10; return [1, 2, 2.5, 5, 10, 20, 25, 50, 100].find(k => k * p * 5 >= max) * p; }
+  linea(box, a, b, r) {
+    const W = Math.max(280, box.clientWidth), H = 300, sx = 62, dx = 26, su = 24, giu = 30, tutti = [...a, ...b, 0], lo = Math.min(...tutti), hi = Math.max(...tutti), st = this.scala((hi - lo) || 1), y0 = Math.floor(lo / st) * st, y1 = Math.max(st, Math.ceil(hi / st) * st);
+    const X = t => sx + t / (a.length - 1) * (W - sx - dx), Y = q => su + (y1 - q) / (y1 - y0) * (H - su - giu), pt = z => z.map((q, t) => (t ? 'L' : 'M') + X(t).toFixed(1) + ' ' + Y(q).toFixed(1)).join('');
+    let g = ''; for (let q = y0; q <= y1 + 1e-6; q += st) g += `<line x1="${sx}" x2="${W - dx}" y1="${Y(q)}" y2="${Y(q)}" stroke="var(--${Math.abs(q) < 1e-6 ? 'ink' : 'riga'})"/><text x="${sx - 8}" y="${Y(q) + 4}" text-anchor="end">${n0.format(q)}</text>`;
+    for (let t = 0; t < a.length; t += 5) g += `<text x="${X(t)}" y="${H - 8}" text-anchor="middle">${t === 0 ? 'oggi' : t + ' anni'}</text>`;
+    const destra = r != null && X(r) > W * .6;
+    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Saldo in euro anno per anno">${g}<text x="${sx - 8}" y="12" text-anchor="end">€</text><path d="${pt(b)}" fill="none" stroke="var(--grigio)" stroke-width="2" stroke-dasharray="5 4"/><path d="${pt(a)}" fill="none" stroke="var(--s1)" stroke-width="2.5"/>${r > 0 ? `<circle cx="${X(r)}" cy="${Y(0)}" r="6" fill="var(--s1)" stroke="var(--bg)" stroke-width="2"/><text class="f" x="${X(r) + (destra ? -10 : 10)}" y="${Y(0) + 20}" text-anchor="${destra ? 'end' : 'start'}">rientro: ${anniT(r)}</text>` : ''}<line id="cr" y1="${su}" y2="${H - giu}" stroke="var(--ink2)" visibility="hidden"/></svg><div class="sugg"></div>`;
+    const cr = box.querySelector('#cr');
+    box.onpointermove = e => { const q = box.getBoundingClientRect(), t = Math.round((e.clientX - q.left - sx) / (W - sx - dx) * (a.length - 1)); if (t < 0 || t >= a.length) return box.onpointerleave(); cr.setAttribute('x1', X(t)); cr.setAttribute('x2', X(t)); cr.setAttribute('visibility', 'visible'); this.sugg(box, X(t), Y(Math.max(a[t], b[t])), `${t ? 'Dopo ' + t + ' anni' : 'Oggi'}: ${eur(a[t])}<br>Prudente: ${eur(b[t])}`); };
+    box.onpointerleave = () => { cr.setAttribute('visibility', 'hidden'); this.sugg(box); };
+  }
+  assi(W, H, sx, su, giu, hi) { const st = this.scala(hi), y1 = Math.ceil(hi / st) * st || st, Y = q => su + (y1 - q) / y1 * (H - su - giu); let g = `<text x="${sx - 8}" y="12" text-anchor="end">kWh</text>`; for (let q = 0; q <= y1 + 1e-6; q += st) g += `<line x1="${sx}" x2="${W}" y1="${Y(q)}" y2="${Y(q)}" stroke="var(--${q ? 'riga' : 'ink'})"/><text x="${sx - 8}" y="${Y(q) + 4}" text-anchor="end">${n0.format(q)}</text>`; return { Y, g }; }
+  pile(box, serie, nomi, col, titolo = 'Da dove arriva l’energia della casa, mese per mese') {
+    const W = Math.max(280, box.clientWidth), H = 260, sx = 46, su = 24, giu = 26, tot = MESI.map((_, m) => serie.reduce((a, x) => a + x[m], 0)), { Y, g } = this.assi(W, H, sx, su, giu, Math.max(...tot)), p = (W - sx) / 12, w = Math.min(34, p * .66);
+    let b = ''; MESI.forEach((t, m) => { const x = sx + p * m + (p - w) / 2; let y = 0; serie.forEach((z, i) => { const a = Y(y), c = Y(y + z[m]); if (a - c > .5) b += `<rect x="${x}" y="${c + (i < serie.length - 1 ? 1 : 0)}" width="${w}" height="${Math.max(.5, a - c - (i < serie.length - 1 ? 1 : 0))}" fill="var(${col[i]})"/>`; y += z[m]; }); b += `<text x="${x + w / 2}" y="${H - 7}" text-anchor="middle">${W < 420 ? t[0] : t}</text>`; });
+    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${titolo}">${g}${b}</svg><div class="sugg"></div>`;
+    box.onpointermove = e => { const m = Math.floor((e.clientX - box.getBoundingClientRect().left - sx) / p); if (m < 0 || m > 11) return this.sugg(box); this.sugg(box, sx + p * (m + .5), Y(tot[m]), `<b>${MESI[m]}</b><br>` + serie.map((z, i) => `${nomi[i]}: ${kwh(z[m])}`).join('<br>')); };
+    box.onpointerleave = () => this.sugg(box);
+  }
+  coppie(box, mesi) {
+    const W = Math.max(280, box.clientWidth), H = 240, sx = 46, su = 24, giu = 26, { Y, g } = this.assi(W, H, sx, su, giu, Math.max(1, ...mesi.map(x => Math.max(x.atteso, x.misurato ?? 0)))), p = (W - sx) / 12, w = Math.min(16, p * .36);
+    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Produzione attesa e misurata per mese">${g}${mesi.map((x, m) => { const c = sx + p * (m + .5); return `<rect x="${c - w - 1}" y="${Y(x.atteso)}" width="${w}" height="${Y(0) - Y(x.atteso)}" fill="var(--grigio)"/>` + (x.misurato == null ? '' : `<rect x="${c + 1}" y="${Y(x.misurato)}" width="${w}" height="${Y(0) - Y(x.misurato)}" fill="var(--s2)"/>`) + `<text x="${c}" y="${H - 7}" text-anchor="middle">${W < 420 ? MESI[m][0] : MESI[m]}</text>`; }).join('')}</svg><div class="sugg"></div>`;
+    box.onpointermove = e => { const m = Math.floor((e.clientX - box.getBoundingClientRect().left - sx) / p), x = mesi[m]; if (!x) return this.sugg(box); this.sugg(box, sx + p * (m + .5), Y(Math.max(x.atteso, x.misurato ?? 0)), `<b>${MESI[m]}</b><br>Atteso: ${kwh(x.atteso)}<br>Misurato: ${x.misurato == null ? 'manca' : kwh(x.misurato) + ' (' + pct(x.indice) + ')'}`); };
+    box.onpointerleave = () => this.sugg(box);
+  }
+}
+const avvia = d => { if (d && typeof d === 'object') try { localStorage.setItem(CHIAVE, JSON.stringify(d)); } catch { /* */ } if (!customElements.get('guida-solare')) customElements.define('guida-solare', GuidaSolare); };
+window.claude?.hot?.ready ? window.claude.hot.ready(avvia) : avvia(window.claude?.hot?.data);
+}
