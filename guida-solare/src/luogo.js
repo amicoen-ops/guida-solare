@@ -83,18 +83,18 @@
     { id: 'aiko', nome: 'AIKO Neostar 475', tec: 'contatti posteriori', wp: 475, gP: -.26, a: 1.757, l: 1.134, neve: 5400, anno1: 1, calo: .35, gar: '15-25 / 30', prezzo: 89, pvel: '7 prove su 8' },
     { id: 'rec', nome: 'REC Alpha Pure-RX 460', tec: 'eterogiunzione', wp: 460, gP: -.24, a: 1.728, l: 1.205, neve: 7000, anno1: 2, calo: .25, gar: '25 / 25', prezzo: 180, pvel: 'non trovato' }
   ];
-  /* o: resa kWh/kWp del luogo con il modulo di riferimento, peso mensile, valore €/kWh, kwp voluti, area di tetto (null = libera). */
-  function confrontaModuli({ c, rif, cella, mesi, resa, valore, kwp, area, incl, ricarico = 1.276 * 1.1, prezzi = {}, anni = 25 }) {
+  /* o: resa kWh/kWp del luogo con il modulo di riferimento, peso mensile, valore €/kWh, kwp voluti, area di tetto (null = libera), quanti(modulo): moduli che entrano, se il tetto e' misurato. */
+  function confrontaModuli({ c, rif, cella, mesi, resa, valore, kwp, area, quanti = null, incl, ricarico = 1.276 * 1.1, prezzi = {}, anni = 25 }) {
     const tot = mesi.reduce((a, x) => a + x, 0), tc = mesi.reduce((a, x, m) => a + x * (cella[m] + (c ? c.t[m] - rif.t[m] : 0)), 0) / tot, carico = c ? tettoNeve(c, incl) : 0;
     const righe = MODULI.map(x => {
-      const amp = x.a * x.l, max = area > 0 ? Math.floor(area / (amp * 1.06)) : Infinity, n = Math.min(Math.ceil(kwp * 1000 / x.wp - .02), max), k = n * x.wp / 1000;
+      const amp = x.a * x.l, max = quanti ? quanti(x) : area > 0 ? Math.floor(area / (amp * 1.06)) : Infinity, serve = Math.ceil(kwp * 1000 / x.wp - .02), n = Math.min(serve, max), k = n * x.wp / 1000;
       const r = resa * (1 + (x.gP + .29) / 100 * (tc - 25)); let vita = 0; for (let t = 1; t <= anni; t++) vita += 1 - x.anno1 / 100 - (t - 1) * x.calo / 100;
       const prezzo = prezzi[x.id] ?? x.prezzo, costo = n * prezzo * ricarico, energia = k * r * vita;
-      return { ...x, prezzo, n, kwp: k, resa: r, eff: x.wp / amp / 10, energia, costo, netto: energia * valore - costo, reggeNeve: x.neve / 1.5 / 1000 >= carico, portata: x.neve / 1.5 / 1000 };
+      return { ...x, prezzo, n, manca: n < serve, kwp: k, resa: r, eff: x.wp / amp / 10, energia, costo, netto: energia * valore - costo, reggeNeve: x.neve / 1.5 / 1000 >= carico, portata: x.neve / 1.5 / 1000 };
     });
     /* a parita' di potenza conta il guadagno per kWp; con tetto limitato il guadagno totale */
-    const punto = x => (area > 0 ? x.netto : x.netto / x.kwp), idonei = righe.filter(x => x.reggeNeve && x.n > 0).sort((a, b) => punto(b) - punto(a));
-    return { righe: righe.sort((a, b) => (b.n > 0 ? punto(b) : -1e9) - (a.n > 0 ? punto(a) : -1e9)), migliore: idonei[0] || null, tCella: tc, carico };
+    const stretto = righe.some(x => x.manca), punto = x => (stretto ? x.netto : x.netto / x.kwp), idonei = righe.filter(x => x.reggeNeve && x.n > 0).sort((a, b) => punto(b) - punto(a));
+    return { righe: righe.sort((a, b) => (b.n > 0 ? punto(b) : -1e9) - (a.n > 0 ? punto(a) : -1e9)), stretto, migliore: idonei[0] || null, tCella: tc, carico };
   }
   return { carica, cerca, trasposizione, suPiano, soleTarato, fattori, adatta, tProgetto, neve, tettoNeve, cellaMedia, MODULI, confrontaModuli, G };
 });

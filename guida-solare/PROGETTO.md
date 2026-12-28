@@ -8,6 +8,7 @@
 - `guida-solare.html`: la pagina pronta, da aprire con un doppio clic
 - `src/motore.js`: calcoli, senza pagina, rete o Home Assistant
 - `src/computo.js`: materiali, protezioni, cavi, ore uomo, manutenzione e usura
+- `src/tetto.js`: moduli che entrano su falda, trapezio, triangolo e tetto piano
 - `src/luogo.js`: comune dall'indirizzo, sole tarato su PVGIS, temperatura di progetto, neve, confronto moduli
 - `src/alternative.js`: ottimizzatori, falde diverse sulla stessa stringa, sistemi Bluetti
 - `src/terzi.js`: prestito, orizzonte, orientamento e quota già recuperata, adattati da PV Lab e SolarIQ (PolyForm Noncommercial, solo uso non commerciale)
@@ -16,11 +17,11 @@
 - `dati/dati.json`: anno solare PVGIS (45 N, 8 E) e profili orari ARERA 2025
 - `dati/comuni.json`: 7.896 comuni; si ricrea con `dati/estrai_comuni.py` e poi `dati/tara_pvgis.js`
 - `dati/fonti/pvgis_it_yield.csv`: 527 punti PVGIS 5.3 (Kaleb Kassa, licenza MIT; dati © Unione europea)
-- `costruisci.py`: rigenera la pagina. Test: `node --test test/*.test.js` (54)
+- `costruisci.py`: rigenera la pagina. Test: `node --test test/*.test.js` (61)
 
 **Consegne**
 1. Ottimizzazione: autoconsumo, batterie a confronto, diagnosi, rientro. **Fatta.**
-2. Progettazione: computo, stringhe e cavi, manutenzione, luogo, moduli, ottimizzatori, Bluetti, riscaldamento e dispersioni **fatti**. Mancano auto elettrica e sostituzione dei componenti.
+2. Progettazione: computo, stringhe e cavi, manutenzione, luogo, moduli, spazio sul tetto, ottimizzatori, Bluetti, riscaldamento e dispersioni **fatti**. Mancano auto elettrica e sostituzione dei componenti.
 3. Manuale del corso corretto e aggiornato, checklist stampabili, normativa.
 
 **Verifiche**
@@ -36,6 +37,8 @@
 **Da aggiornare a gennaio 2027.** PVGIS, fuori servizio fino al 3 gennaio secondo l'utente: rifare il controllo sui comuni. Legge di bilancio (detrazione 36% o 50%), prezzo minimo garantito e tariffe 2027.
 
 **Dati deboli.** Batteria al sale (costo da fonti vecchie, consumo da uno studio simulato), ioni di sodio (ipotesi), costi unitari del fotovoltaico, prezzi dei moduli Jinko e REC, caldaie a pellet e a legna, finestre, piccoli guasti, prezzo del GPL. Per Bluetti: resa, consumo a vuoto e profondità di scarica letti nella scheda EP600; prezzi solo dai risultati di ricerca; certificato CEI 0-21 di EP760 ed EP2000 non trovato. Per gli ottimizzatori: un solo valore medio di recupero, le ombre vere cambiano da tetto a tetto. La lettura della curva di carico del distributore è provata solo su file costruiti da me.
+
+**Spazio sul tetto.** Bordo di 0,3 m sulla falda: stima, non una regola. 0,6 m sul tetto piano (manuali K2) e 1 m per gli edifici soggetti ai Vigili del Fuoco: letti solo dai risultati di ricerca. Moduli tutti nello stesso verso; camini e ombre si tolgono a mano. Il computo suppone moduli in verticale su due profili: con i moduli in orizzontale il costo della struttura cambia un po'.
 
 **Prezzi storici.** Medie approssimate di SolarIQ. Il 2022 (0,371) è vicino alla media ARERA (0,364), il 2023 (0,301) è più basso (0,388): per questo la guida mostra anche un intervallo del 20%. Non è provato con le bollette vere di un impianto.
 
