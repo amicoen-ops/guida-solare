@@ -43,3 +43,16 @@ test('rettangolo e falda: casa di 14 x 9 m ruotata di 20 gradi', () => {
   const g = 20 * Math.PI / 180, q = [[0, 0], [14, 0], [14, 9], [0, 9]].map(([x, y]) => [x * Math.cos(g) - y * Math.sin(g), x * Math.sin(g) + y * Math.cos(g)]), r = M.rettangolo(q); vicino(r.lungo, 14, 1e-6); vicino(r.corto, 9, 1e-6); vicino(r.asse, 110, 1e-6);           // y verso sud: 90 + 20
   assert.deepStrictEqual(M.falda(r), { largo: 14, prof: 4.5, az: 200, az2: 20 }); assert.deepStrictEqual(M.falda(r, true), { largo: 9, prof: 7, az: 110, az2: 290 }); assert.strictEqual(M.rettangolo([[0, 0], [1, 1]]), null);
 });
+test('catasto: riquadro richiesto nel punto giusto e nella misura giusta', () => {
+  const u = new URL(M.catasto(LAT, LON, { x: -50, y: -25, w: 100, h: 50 }, 800)), q = u.searchParams, [a, b, c, d] = q.get('bbox').split(',').map(Number);
+  assert.strictEqual(q.get('crs'), 'EPSG:6706'); assert.deepStrictEqual([q.get('width'), q.get('height')], ['800', '400']); vicino((a + c) / 2, LAT, 1e-6); vicino((b + d) / 2, LON, 1e-9);
+  /* lunghezza di un grado a 45 gradi: 111132 m verso nord, 78847 m verso est */
+  vicino((c - a) * 111132, 50, .3); vicino((d - b) * 78847, 100, .3); assert.ok(a < c && b < d, 'prima la latitudine, poi la longitudine');
+  const g = new URL(M.catasto(LAT, LON, { x: 0, y: 0, w: 100, h: 200 }, 3000)).searchParams; assert.ok(+g.get('width') <= 2048 && +g.get('height') <= 2048); vicino(g.get('height') / g.get('width'), 2, .01);
+});
+test('catasto: Trento e Bolzano hanno un catasto proprio', () => { assert.deepStrictEqual(['TO', 'TN', 'BZ', 'NA'].map(M.haCatasto), [true, false, false, true]); });
+test('casa segnata a mano: muri dal catasto, tetto piu\' largo della sporgenza', () => {
+  const s = M.sagoma([[0, 0], [10, 0], [10, 6], [0, 6]], .5); vicino(s.muro.lungo, 10, .01); vicino(s.muro.corto, 6, .01); vicino(s.rett.lungo, 11, .01); vicino(s.rett.corto, 7, .01); vicino(s.area, 60, .01); vicino(s.pieno, 1, .001);
+  vicino(M.sagoma([[0, 6], [10, 6], [10, 0], [0, 0]], 0).area, 60, .01); assert.strictEqual(M.sagoma([[0, 0], [10, 0]]), null); assert.strictEqual(M.sagoma([[0, 0], [5, 0], [10, 0]]), null);
+  assert.ok(M.sagoma([[0, 0], [10, 0], [10, 3], [4, 3], [4, 6], [0, 6]]).pieno < .85, 'casa a L riconosciuta');
+});

@@ -10,7 +10,7 @@ Per usarla senza rete, scarica `guida-solare/guida-solare.html` e aprila con un 
 
 - Resa per comune, tarata su PVGIS, con una o due falde
 - Spazio sul tetto: quanti moduli entrano dalle misure della falda, disegno, e quanti conviene metterne
-- Misure del tetto dalla mappa: via e numero, o un tocco sulla casa, per tutti i comuni italiani (serve la rete)
+- Misure del tetto dalla mappa catastale ufficiale: cerchi via e numero, segni gli angoli di casa (serve la rete; a Trento e Bolzano, che hanno un catasto separato, sagome dalle foto aeree)
 - Tetto disegnato come in un programma di progettazione: falde, camini, alberi, posa automatica dei moduli, vista 3D, ombre ora per ora
 - Pannelli dalle schede tecniche dei produttori: misure, potenza, tensioni e correnti
 - Computo dei costi: moduli, staffe, morsetti, cavi, protezioni, ore uomo

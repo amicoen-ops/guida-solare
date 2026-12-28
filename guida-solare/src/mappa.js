@@ -1,4 +1,5 @@
-/* Guida solare: sagome degli edifici, vie e numeri civici dalle mappe aperte Overture (formato PMTiles, riquadri vettoriali).
+/* Guida solare: immagine della mappa catastale (servizio WMS dell'Agenzia delle Entrate) e, dalle mappe aperte Overture,
+   vie, numeri civici e sagome degli edifici dove il catasto statale non arriva (formato PMTiles, riquadri vettoriali).
    Legge solo i riquadri della zona richiesta. Codice proprio, scritto dalle specifiche pubbliche PMTiles 3 e MVT 2.1.
    La rete e' passata da fuori: leggi(url, da, a) -> Uint8Array, testo(url) -> stringa. */
 (function (radice, fabbrica) {
@@ -65,6 +66,21 @@
     return { largo: t(girato ? r.corto : r.lungo), prof: t((girato ? r.lungo : r.corto) / 2), az: Math.round(z[0]) % 360, az2: Math.round(z[1]) % 360 };
   }
   const ritaglia = (p, n) => { for (const [k, v, s] of [[0, 0, 1], [0, n, -1], [1, 0, 1], [1, n, -1]]) { const o = []; for (let i = 0; i < p.length; i++) { const a = p[(i || p.length) - 1], b = p[i], ia = (a[k] - v) * s >= 0, ib = (b[k] - v) * s >= 0; if (ia !== ib) { const t = (v - a[k]) / (b[k] - a[k]); o.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]); } if (ib) o.push(b); } p = o; if (!p.length) break; } return p; };
+  /* ---- catasto ----
+     Il servizio non lascia leggere i dati alle pagine web, solo mostrare le immagini: qui si prepara la richiesta.
+     lat, lon: punto di origine; q: riquadro in metri dall'origine {x, y, w, h}, con y verso sud; px: larghezza in punti.
+     Trento e Bolzano hanno un catasto proprio, fuori da questo servizio. */
+  const CATASTO = 'https://wms.cartografia.agenziaentrate.gov.it/inspire/wms/ows01.php', haCatasto = prov => !['TN', 'BZ'].includes(prov);
+  function coordinate(lat, lon, [x, y]) { const c = TERRA * Math.cos(lat * RAD), m = Math.log(Math.tan(Math.PI / 4 + lat * RAD / 2)) - y / c * 2 * Math.PI; return [(2 * Math.atan(Math.exp(m)) - Math.PI / 2) / RAD, lon + x / c * 360]; }
+  function catasto(lat, lon, q, px) {
+    const a = coordinate(lat, lon, [q.x, q.y + q.h]), b = coordinate(lat, lon, [q.x + q.w, q.y]), k = Math.min(1, 2048 / px, 2048 / (px * q.h / q.w)), f = x => x.toFixed(8);
+    return `${CATASTO}?service=WMS&version=1.3.0&request=GetMap&layers=CP.CadastralParcel,fabbricati,strade,acque,codice_plla&styles=&crs=EPSG:6706&bbox=${f(a[0])},${f(a[1])},${f(b[0])},${f(b[1])}&width=${Math.round(px * k)}&height=${Math.round(px * k * q.h / q.w)}&format=image/png`;
+  }
+  /* Casa segnata a mano, angolo per angolo. gronda: di quanto il tetto sporge dai muri, che sono quelli del catasto. */
+  function sagoma(p, gronda = 0) {
+    const muro = p.length > 2 && rettangolo(p); if (!muro || muro.corto < .5) return null; const g = [...p, p[0]].map(q => q.slice()), a = area(g);
+    return { id: 'mia', catasto: true, pezzi: [g], punti: p.map(q => q.slice()), area: a, muro, pieno: a / (muro.lungo * muro.corto), rett: { ...muro, lungo: muro.lungo + 2 * gronda, corto: muro.corto + 2 * gronda } };
+  }
   const pulita = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
   /* Zona attorno a un punto (lat, lon). Coordinate in metri dal punto. */
   function zona({ lat, lon, comune = '', leggi, testo }) {
@@ -99,5 +115,5 @@
     }
     return { edifici, numeri, vie, copri, cerca, vicini, completa, misura, get versione() { return versione; } };
   }
-  return { BASE, Z, indice, cartella, livelli, archivio, riquadro, rettangolo, falda, area, distanza, zona, pulita };
+  return { BASE, CATASTO, haCatasto, coordinate, catasto, sagoma, Z, indice, cartella, livelli, archivio, riquadro, rettangolo, falda, area, distanza, zona, pulita };
 });
