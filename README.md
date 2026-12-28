@@ -36,6 +36,10 @@ cd guida-solare && python3 costruisci.py
 cd guida-solare && node --test test/*.test.js
 ```
 
+## Contribuire
+
+Correzioni, prezzi aggiornati e nuove funzioni sono benvenuti: vedi [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Licenza e uso
 
 **Solo uso non commerciale.** `guida-solare/src/terzi.js`, e quindi anche `guida-solare.html` che lo contiene, usa codice adattato da due progetti con licenza [PolyForm Noncommercial 1.0.0](licenze/PolyForm-Noncommercial-1.0.0.md) (<https://polyformproject.org/licenses/noncommercial/1.0.0>):
@@ -44,7 +48,7 @@ Required Notice: Copyright Archeido S.r.l. (https://archeido.com)
 
 Required Notice: Copyright 2026 Antonio Guida
 
-Progetti di origine: [SolarIQ](https://github.com/archeido-srl/solariq) e [PV Lab](https://github.com/AntoG00/PVLab). Chi riceve una copia deve ricevere anche questi avvisi. Per preventivi o valutazioni a pagamento serve il permesso scritto dei due autori.
+Progetti di origine: [SolarIQ](https://github.com/archeido-srl/solariq) e [PV Lab](https://github.com/AntoG00/PVLab). Chi riceve una copia deve ricevere anche questi avvisi. Anche il resto del progetto è distribuito con la stessa licenza, nel file [LICENSE](LICENSE); i dati di terzi mantengono le loro, elencate in fondo. Per preventivi o valutazioni a pagamento serve il permesso scritto dei due autori.
 
 ## Limiti
 

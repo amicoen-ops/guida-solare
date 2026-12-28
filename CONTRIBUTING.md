@@ -1,0 +1,25 @@
+# Come contribuire
+
+1. Fai un fork e crea un ramo.
+2. Modifica i file in `guida-solare/src/`, non `guida-solare.html`: quello lo genera lo script.
+3. Rigenera la pagina e lancia i test:
+
+```bash
+cd guida-solare && python3 costruisci.py && node --test test/*.test.js
+```
+
+4. Apri una pull request che dice che cosa cambia e da dove vengono i numeri.
+
+## Regole
+
+- Ogni formula, prezzo o norma deve avere una fonte visibile. Se è una stima, scrivilo.
+- La pagina funziona senza rete e non invia dati: niente servizi esterni.
+- Mai dati personali: indirizzi, POD, bollette o preventivi veri.
+- Codice di altri progetti solo se la licenza lo permette, con i suoi avvisi di copyright. Il codice AGPL o GPL non è compatibile con la licenza di questo progetto.
+
+## Dove serve aiuto
+
+- Provare la lettura della curva di carico con file veri del distributore.
+- Confrontare il rientro calcolato con bollette e impianti reali.
+- Prezzi di materiali, manutenzione e batterie da preventivi recenti.
+- Pannello per Home Assistant (vedi `home-assistant.md`).

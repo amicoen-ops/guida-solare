@@ -325,7 +325,7 @@ Siti non raggiungibili da qui: regione.piemonte.it, vigilfuoco.it. Il sito gse.i
 
 ## 6. Quadro 2022 e quadro attuale
 
-La colonna di sinistra indica la norma vigente nel 2022. Dove segnato "materiali", è ciò che citano i documenti del corso secondo `/home/user/corso-enaip/mappa-contenuti.md`, spesso già superato allora.
+La colonna di sinistra indica la norma vigente nel 2022. Dove segnato "materiali", è ciò che citano i documenti del corso, spesso già superato allora.
 
 | Nel 2022 | Oggi |
 |---|---|
