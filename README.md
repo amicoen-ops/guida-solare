@@ -2,7 +2,9 @@
 
 Una pagina web in italiano che risponde a una domanda: **se investo X, in quanto tempo rientro?** Vale per impianti fotovoltaici nuovi ed esistenti, batterie e riscaldamento.
 
-**Per usarla:** scarica `guida-solare/guida-solare.html` e aprila con un doppio clic. Funziona senza rete e i dati restano sul dispositivo.
+**[Apri la guida nel browser](https://amicoen-ops.github.io/guida-solare/guida-solare/guida-solare.html)**
+
+Per usarla senza rete, scarica `guida-solare/guida-solare.html` e aprila con un doppio clic. I dati restano sul dispositivo.
 
 ## Che cosa calcola
 
