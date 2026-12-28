@@ -10,6 +10,7 @@ Per usarla senza rete, scarica `guida-solare/guida-solare.html` e aprila con un 
 
 - Resa per comune, tarata su PVGIS, con una o due falde
 - Spazio sul tetto: quanti moduli entrano dalle misure della falda, disegno, e quanti conviene metterne
+- Misure del tetto dalla mappa: via e numero, o un tocco sulla casa, per tutti i comuni italiani (serve la rete)
 - Computo dei costi: moduli, staffe, morsetti, cavi, protezioni, ore uomo
 - Batterie a confronto: LFP, NMC, al sale, ioni di sodio, Bluetti
 - Prestito con rata e TAEG, ostacoli all'orizzonte, orientamento migliore

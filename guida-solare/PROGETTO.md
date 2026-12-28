@@ -9,6 +9,7 @@
 - `src/motore.js`: calcoli, senza pagina, rete o Home Assistant
 - `src/computo.js`: materiali, protezioni, cavi, ore uomo, manutenzione e usura
 - `src/tetto.js`: moduli che entrano su falda, trapezio, triangolo e tetto piano
+- `src/mappa.js`: sagome degli edifici, vie e numeri civici dai riquadri aperti Overture Maps, lettore PMTiles e MVT
 - `src/luogo.js`: comune dall'indirizzo, sole tarato su PVGIS, temperatura di progetto, neve, confronto moduli
 - `src/alternative.js`: ottimizzatori, falde diverse sulla stessa stringa, sistemi Bluetti
 - `src/terzi.js`: prestito, orizzonte, orientamento e quota già recuperata, adattati da PV Lab e SolarIQ (PolyForm Noncommercial, solo uso non commerciale)
@@ -17,7 +18,7 @@
 - `dati/dati.json`: anno solare PVGIS (45 N, 8 E) e profili orari ARERA 2025
 - `dati/comuni.json`: 7.896 comuni; si ricrea con `dati/estrai_comuni.py` e poi `dati/tara_pvgis.js`
 - `dati/fonti/pvgis_it_yield.csv`: 527 punti PVGIS 5.3 (Kaleb Kassa, licenza MIT; dati © Unione europea)
-- `costruisci.py`: rigenera la pagina. Test: `node --test test/*.test.js` (62)
+- `costruisci.py`: rigenera la pagina. Test: `node --test test/*.test.js` (69)
 
 **Consegne**
 1. Ottimizzazione: autoconsumo, batterie a confronto, diagnosi, rientro. **Fatta.**
@@ -39,6 +40,9 @@
 **Dati deboli.** Batteria al sale (costo da fonti vecchie, consumo da uno studio simulato), ioni di sodio (ipotesi), costi unitari del fotovoltaico, prezzi dei moduli Jinko e REC, caldaie a pellet e a legna, finestre, piccoli guasti, prezzo del GPL. Per Bluetti: resa, consumo a vuoto e profondità di scarica letti nella scheda EP600; prezzi solo dai risultati di ricerca; certificato CEI 0-21 di EP760 ed EP2000 non trovato. Per gli ottimizzatori: un solo valore medio di recupero, le ombre vere cambiano da tetto a tetto. La lettura della curva di carico del distributore è provata solo su file costruiti da me.
 
 **Spazio sul tetto.** Bordo sulla falda da 0,3 a 0,5 m, scelta dell'autore: il conto usa 0,5 e mostra anche il risultato a 0,3. Cercata il 28 dicembre 2026 una norma nazionale che fissi questa misura per le case: non trovata. 0,6 m sul tetto piano (manuali K2) e 1 m per gli edifici soggetti ai Vigili del Fuoco: letti solo dai risultati di ricerca. Moduli tutti nello stesso verso; camini e ombre si tolgono a mano. Il computo suppone moduli in verticale su due profili: con i moduli in orizzontale il costo della struttura cambia un po'.
+
+**Mappa degli edifici.** Dati Overture Maps letti dal browser, dall'archivio pubblico su Amazon S3, senza chiavi: l'ultima versione disponibile, un riquadro da circa 1,7 km alla volta. Si scarica solo dopo il tocco sul pulsante. Il server vede il riquadro e l'indirizzo di rete, mai la via o il numero: la ricerca avviene nella pagina. Nel file non c'è nessun dato di mappa. Licenze: edifici ODbL, numeri civici CC BY 4.0, citate sotto la mappa.
+Limiti: sagome quasi tutte riconosciute in automatico dalle foto aeree; niente colmo né inclinazione; case unite o a L misurate con il rettangolo che le contiene (avviso sotto l'85% di riempimento); numeri civici segnati sulla strada; nelle città la ricerca si ferma dopo circa 40 MB di indirizzi non compressi e chiede di spostare la mappa. Prova del lettore: 276 edifici di un comune piemontese, scarto tipico 13-17 cm e massimo 0,55 m rispetto ai dati di partenza. Nessun confronto con misure dal vero. Non funziona dove la pagina è chiusa verso la rete, per esempio negli artifact.
 
 **Prezzi storici.** Medie approssimate di SolarIQ. Il 2022 (0,371) è vicino alla media ARERA (0,364), il 2023 (0,301) è più basso (0,388): per questo la guida mostra anche un intervallo del 20%. Non è provato con le bollette vere di un impianto.
 

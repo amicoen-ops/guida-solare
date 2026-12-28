@@ -765,6 +765,110 @@
   return { MARGINE, lunghezzaFalda, spazioFile, disposizione };
 });
 </script>
+<script>/* Guida solare: sagome degli edifici, vie e numeri civici dalle mappe aperte Overture (formato PMTiles, riquadri vettoriali).
+   Legge solo i riquadri della zona richiesta. Codice proprio, scritto dalle specifiche pubbliche PMTiles 3 e MVT 2.1.
+   La rete e' passata da fuori: leggi(url, da, a) -> Uint8Array, testo(url) -> stringa. */
+(function (radice, fabbrica) {
+  if (typeof module === 'object' && module.exports) module.exports = fabbrica(); else radice.MappaSolare = fabbrica();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  const BASE = 'https://overturemaps-extras-us-west-2.s3.amazonaws.com/', Z = 14, RAD = Math.PI / 180, TERRA = 40075016.686;
+  const decomprimi = async b => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  /* Interi a lunghezza variabile: moltiplicazioni e non spostamenti di bit, perche' le posizioni superano 32 bit. */
+  function lettore(b, i = 0, fine = b.length) {
+    return { get i() { return i; }, set i(x) { i = x; }, get finito() { return i >= fine; },
+      num() { let r = 0, k = 1, x; do { if (i >= fine) throw new Error('dati interrotti'); x = b[i++]; r += (x & 127) * k; k *= 128; } while (x > 127); return r; } };
+  }
+  function indice(z, x, y) {                                    // numero del riquadro lungo la curva di Hilbert
+    let d = (4 ** z - 1) / 3; for (let s = 2 ** (z - 1); s >= 1; s /= 2) { const rx = x & s ? 1 : 0, ry = y & s ? 1 : 0; d += s * s * ((3 * rx) ^ ry); if (!ry) { if (rx) { x = s - 1 - (x & (s - 1)); y = s - 1 - (y & (s - 1)); } [x, y] = [y & (s - 1), x & (s - 1)]; } else { x &= s - 1; y &= s - 1; } } return d;
+  }
+  function cartella(b) {
+    const l = lettore(b), n = l.num(), v = []; let id = 0;
+    for (let i = 0; i < n; i++) v.push({ id: id += l.num() }); for (const e of v) e.serie = l.num(); for (const e of v) e.lung = l.num();
+    v.forEach((e, i) => { const o = l.num(); e.pos = o === 0 && i ? v[i - 1].pos + v[i - 1].lung : o - 1; }); return v;
+  }
+  function trova(v, id) { let a = 0, b = v.length - 1; while (a <= b) { const m = (a + b) >> 1; if (v[m].id <= id) a = m + 1; else b = m - 1; } const e = v[b]; return e && (e.serie === 0 || id < e.id + e.serie) ? e : null; }
+  function archivio(url, leggi) {
+    let testa; const cartelle = new Map(), dir = (da, n) => { const k = da + ':' + n; if (!cartelle.has(k)) { const p = leggi(url, da, da + n - 1).then(async b => cartella(testa.interna === 2 ? await decomprimi(b) : b)); p.catch(() => cartelle.delete(k)); cartelle.set(k, p); } return cartelle.get(k); };
+    const apri = () => testa ||= leggi(url, 0, 126).then(b => {
+      const d = new DataView(b.buffer, b.byteOffset, b.byteLength), n = i => d.getUint32(i, true) + d.getUint32(i + 4, true) * 2 ** 32; if (String.fromCharCode(...b.subarray(0, 7)) !== 'PMTiles' || b[7] !== 3) throw new Error('formato non previsto');
+      return testa = { radice: [n(8), n(16)], foglie: n(40), dati: n(56), interna: b[97], riquadri: b[98], max: b[101] }; }).catch(e => { testa = null; throw e; });
+    return async (z, x, y, massimo = Infinity) => {                // oltre il massimo (byte) non scarica: {grande}
+      const h = await apri(), id = indice(z, x, y); let [da, n] = h.radice;
+      for (let i = 0; i < 4; i++) { const e = trova(await dir(da, n), id); if (!e) return null; if (e.serie) { if (e.lung > massimo) return { grande: e.lung }; const b = await leggi(url, h.dati + e.pos, h.dati + e.pos + e.lung - 1); return h.riquadri === 2 ? decomprimi(b) : b; } da = h.foglie + e.pos; n = e.lung; } return null;
+    };
+  }
+  const TX = new TextDecoder();
+  function livelli(b) {
+    const campi = (da, a, f) => { const l = lettore(b, da, a); while (!l.finito) { const t = l.num(), c = Math.floor(t / 8), w = t % 8; if (w === 0) f(c, l.num()); else { const n = w === 2 ? l.num() : w === 5 ? 4 : w === 1 ? 8 : NaN; if (!(n >= 0)) throw new Error('riquadro illeggibile'); f(c, l.i, l.i + n); l.i += n; } } }, zz = n => n % 2 ? -(n + 1) / 2 : n / 2, out = {};
+    campi(0, b.length, (c, i, j) => {
+      if (c !== 3) return; const L = { nome: '', extent: 4096, chiavi: [], valori: [], f: [] };
+      campi(i, j, (c, p, q) => { if (c === 1) L.nome = TX.decode(b.subarray(p, q)); else if (c === 5) L.extent = p; else if (c === 3) L.chiavi.push(TX.decode(b.subarray(p, q))); else if (c === 2) L.f.push([p, q]);
+        else if (c === 4) { let v = null; campi(p, q, (c, r, s) => { const d = () => new DataView(b.buffer, b.byteOffset + r, s - r); v = c === 1 ? TX.decode(b.subarray(r, s)) : c === 2 ? d().getFloat32(0, true) : c === 3 ? d().getFloat64(0, true) : c === 6 ? zz(r) : c === 7 ? !!r : r; }); L.valori.push(v); } });
+      out[L.nome] = { extent: L.extent, elementi: L.f.map(([p, q]) => {
+        const e = { tipo: 0, dati: {}, parti: [] }; campi(p, q, (c, r, s) => {
+          if (c === 3) e.tipo = r; else if (c === 2) { const l = lettore(b, r, s); while (!l.finito) { const k = l.num(); e.dati[L.chiavi[k]] = L.valori[l.num()]; } }
+          else if (c === 4) { const l = lettore(b, r, s); let x = 0, y = 0, g; while (!l.finito) { const t = l.num(), m = t & 7, n = t >> 3; if (m === 7) { if (g) g.push(g[0].slice()); continue; } for (let k = 0; k < n; k++) { x += zz(l.num()); y += zz(l.num()); if (m === 1) e.parti.push(g = []); g.push([x, y]); } } } });
+        return e; }) };
+    }); return out;
+  }
+  const riquadro = (lat, lon, z = Z) => { const n = 2 ** z, s = Math.sin(lat * RAD); return [(lon + 180) / 360 * n, (.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n]; };
+  /* ---- geometria, in metri: x verso est, y verso sud ---- */
+  const area = p => { let a = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) a += (p[j][0] - p[i][0]) * (p[j][1] + p[i][1]); return Math.abs(a) / 2; };
+  const dentro = (q, g) => { let d = false; for (let i = 0, j = g.length - 1; i < g.length; j = i++) if ((g[i][1] > q[1]) !== (g[j][1] > q[1]) && q[0] < (g[j][0] - g[i][0]) * (q[1] - g[i][1]) / (g[j][1] - g[i][1]) + g[i][0]) d = !d; return d; };
+  const distanza = (p, g) => { if (dentro(p, g)) return 0; let m = Infinity; for (let i = 1; i < g.length; i++) { const a = g[i - 1], x = g[i][0] - a[0], y = g[i][1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * x + (p[1] - a[1]) * y) / (x * x + y * y || 1))); m = Math.min(m, Math.hypot(p[0] - a[0] - t * x, p[1] - a[1] - t * y)); } return m; };
+  function involucro(p) { const s = p.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), m = v => { const o = []; for (const q of v) { while (o.length > 1 && (o[o.length - 1][0] - o[o.length - 2][0]) * (q[1] - o[o.length - 2][1]) - (o[o.length - 1][1] - o[o.length - 2][1]) * (q[0] - o[o.length - 2][0]) <= 0) o.pop(); o.push(q); } o.pop(); return o; }; return [...m(s), ...m(s.reverse())]; }
+  /* Rettangolo piu' piccolo che contiene la sagoma. asse: direzione del lato lungo, gradi da nord, 0-180. */
+  function rettangolo(punti) {
+    const h = involucro(punti); let m = null; if (h.length < 3) return null;
+    h.forEach((a, i) => { const b = h[(i + 1) % h.length], n = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!n) return; const ux = (b[0] - a[0]) / n, uy = (b[1] - a[1]) / n; let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+      for (const p of h) { const u = p[0] * ux + p[1] * uy, v = -p[0] * uy + p[1] * ux; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+      const L = u1 - u0, C = v1 - v0; if (!m || L * C < m.L * m.C) m = L >= C ? { L, C, ux, uy } : { L: C, C: L, ux: -uy, uy: ux }; });
+    return m && { lungo: m.L, corto: m.C, asse: ((Math.atan2(m.ux, -m.uy) / RAD) % 180 + 180) % 180 };
+  }
+  /* Falda: due falde uguali con il colmo a meta', lungo il lato lungo o (girato) lungo quello corto. az: falda piu' a sud. */
+  function falda(r, girato = false) {
+    const asse = (r.asse + (girato ? 90 : 0)) % 180, z = [(asse + 90) % 360, (asse + 270) % 360].sort((a, b) => Math.abs(a - 180) - Math.abs(b - 180)), t = x => Math.round(x * 10) / 10;
+    return { largo: t(girato ? r.corto : r.lungo), prof: t((girato ? r.lungo : r.corto) / 2), az: Math.round(z[0]) % 360, az2: Math.round(z[1]) % 360 };
+  }
+  const ritaglia = (p, n) => { for (const [k, v, s] of [[0, 0, 1], [0, n, -1], [1, 0, 1], [1, n, -1]]) { const o = []; for (let i = 0; i < p.length; i++) { const a = p[(i || p.length) - 1], b = p[i], ia = (a[k] - v) * s >= 0, ib = (b[k] - v) * s >= 0; if (ia !== ib) { const t = (v - a[k]) / (b[k] - a[k]); o.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]); } if (ib) o.push(b); } p = o; if (!p.length) break; } return p; };
+  const pulita = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  /* Zona attorno a un punto (lat, lon). Coordinate in metri dal punto. */
+  function zona({ lat, lon, comune = '', leggi, testo }) {
+    const lato = TERRA * Math.cos(lat * RAD) / 2 ** Z, [cx, cy] = riquadro(lat, lon), presi = { buildings: new Map(), addresses: new Map(), transportation: new Map() }, edifici = new Map(), numeri = [], vie = new Map(); let arch, versione;
+    const apri = () => arch ||= testo(BASE + '?list-type=2&prefix=tiles/&delimiter=/').then(t => { const v = [...t.matchAll(/<Prefix>tiles\/(\d{4}-\d\d-\d\d\.\d+)\/<\/Prefix>/g)].map(m => m[1]).sort(); if (!v.length) throw new Error('mappa non trovata'); versione = v[v.length - 1]; return Object.fromEntries(Object.keys(presi).map(k => [k, archivio(`${BASE}tiles/${versione}/${k}.pmtiles`, leggi)])); }).catch(e => { arch = null; throw e; });
+    const usa = { buildings(l, m, k) {
+      for (const e of l.building ? l.building.elementi : []) { if (e.tipo !== 3 || !e.parti.length) continue; const p = e.parti.reduce((a, b) => area(b) > area(a) ? b : a), n = l.building.extent, id = e.dati.id || k + ':' + edifici.size, tagliato = p.some(q => q[0] < 0 || q[1] < 0 || q[0] > n || q[1] > n), d = edifici.get(id) || { id, pezzi: [], punti: [], area: 0, alto: e.dati.height > 0 ? e.dati.height : null, tagliato: false };
+        d.tagliato ||= tagliato;
+        const v = tagliato ? ritaglia(p, n) : p; d.punti.push(...p.map(m)); if (v.length > 2) { const w = v.map(m); if (w[0][0] !== w[w.length - 1][0] || w[0][1] !== w[w.length - 1][1]) w.push(w[0].slice()); d.pezzi.push(w); d.area += area(w); } d.rett = null; edifici.set(id, d); }
+    }, addresses(l, m) { for (const e of l.address ? l.address.elementi : []) { const p = e.parti[0] && e.parti[0][0], n = l.address.extent; if (p && p[0] >= 0 && p[1] >= 0 && p[0] < n && p[1] < n && e.dati.street) numeri.push({ suo: !comune || pulita((/.*"value":"([^"]*)"/.exec(e.dati.address_levels || '') || [])[1]) === pulita(comune), via: e.dati.street, n: String(e.dati.number ?? ''), p: m(p), chiave: pulita(e.dati.street) }); }
+    }, transportation(l, m, k) { for (const e of l.segment ? l.segment.elementi : []) if (e.tipo === 2 && e.dati.subtype !== 'rail' && e.dati.subtype !== 'water') { let nome = e.dati['@name'] || ''; if (!nome && e.dati.names) try { nome = JSON.parse(e.dati.names).primary || ''; } catch { /* senza nome */ } vie.set(k + ':' + vie.size, { nome, linee: e.parti.map(p => p.map(m)) }); } } };
+    const TETTO = { transportation: 12e5 }; let scaricati = 0; const carica = (cosa, x, y) => { const k = x + ',' + y, g = presi[cosa]; if (!g.has(k)) { const p = apri().then(a => a[cosa](Z, x, y, TETTO[cosa])).then(b => { if (!b || b.grande) return; if (cosa === 'addresses') scaricati += b.length; const l = livelli(b), ext = (Object.values(l)[0] || {}).extent || 4096; usa[cosa](l, q => [(x + q[0] / ext - cx) * lato, (y + q[1] / ext - cy) * lato], k); }); p.catch(() => g.delete(k)); g.set(k, p); } return g.get(k); };
+    /* riquadri che coprono x0..x1, y0..y1 (metri) */
+    const copri = (cose, x0, y0, x1, y1) => { const v = []; for (let x = Math.floor(cx + x0 / lato); x <= Math.floor(cx + x1 / lato); x++) for (let y = Math.floor(cy + y0 / lato); y <= Math.floor(cy + y1 / lato); y++) for (const c of cose) v.push(carica(c, x, y)); return Promise.all(v); };
+    const misura = e => { e.rett ||= rettangolo(e.punti); e.pieno = e.rett ? e.area / (e.rett.lungo * e.rett.corto) : 0; return e; };
+    /* Un edificio a cavallo di due riquadri va misurato con tutti e due. */
+    async function completa(e) { if (e.tagliato) { const x = e.punti.map(p => p[0]), y = e.punti.map(p => p[1]); await copri(['buildings'], Math.min(...x) - 1, Math.min(...y) - 1, Math.max(...x) + 1, Math.max(...y) + 1); } return misura(e); }
+    /* Edifici sopra i 40 m2 dal piu' vicino, perche' i numeri civici sono segnati sulla strada. */
+    const vicini = (p, max = 60) => [...edifici.values()].filter(e => e.area >= 40).map(e => ({ e, d: Math.min(...e.pezzi.map(g => distanza(p, g))) })).filter(x => x.d <= max).sort((a, b) => a.d - b.d).map(x => x.e);
+    /* Cerca via e numero tra gli indirizzi scaricati, allargando a cerchi attorno a un punto. Il testo resta qui: in rete parte solo il riquadro.
+       massimo: byte di indirizzi da scaricare (non compressi), per non esagerare nelle citta'. */
+    const GENERICHE = new Set(['via', 'viale', 'corso', 'piazza', 'piazzale', 'vicolo', 'strada', 'largo', 'della', 'delle', 'dello', 'del', 'dei', 'degli', 'dal', 'alla']);
+    const utili = t => { const v = pulita(t).split(' ').filter(x => x.length > 1 && !/^\d/.test(x) && !GENERICHE.has(x)), l = v.filter(x => x.length > 2); return l.length ? l : v; };
+    async function cerca(t, { centro = [0, 0], raggio = 3, massimo = 4e7 } = {}) {
+      let q = String(t).split(',')[0]; if (!utili(q).length) q = String(t); const c = pulita(comune); let testo_ = pulita(q); if (c && testo_.endsWith(' ' + c) && utili(testo_.slice(0, -c.length)).length) testo_ = testo_.slice(0, -c.length).trim();
+      const num = pulita(t).split(' ').filter(x => /^\d{1,4}[a-z]?$/.test(x)), parole = utili(testo_); if (!parole.length) return { esito: 'vuoto' };
+      const scegli = () => { let m = null; for (const a of numeri) { const w = a.parole ||= utili(a.via), n = parole.filter(x => w.includes(x)).length; if (!n) continue; const nn = pulita(a.n), preciso = num.includes(nn), tutta = n === parole.length || n === w.length;
+        const s = (tutta ? 100 : 0) + 20 * n - 2 * (w.length - n) + (w.includes(parole[0]) ? 10 : 0) + (a.suo ? 50 : 0) + (preciso ? 9 : num.some(x => parseInt(x, 10) === parseInt(nn, 10)) ? 6 : 0) - Math.min(3, Math.hypot(a.p[0] - centro[0], a.p[1] - centro[1]) / 5000); if (!m || s > m.s) m = { s, a, preciso, tutta }; } return m; };
+      const x0 = Math.floor(cx + centro[0] / lato), y0 = Math.floor(cy + centro[1] / lato), inizio = scaricati; let m = null, limite = false;
+      for (let k = 0; k <= raggio && !limite; k++) { for (let i = -k; i <= k && !limite; i++) { const v = []; for (let j = -k; j <= k; j++) if (Math.max(Math.abs(i), Math.abs(j)) === k) v.push(carica('addresses', x0 + i, y0 + j)); await Promise.all(v); limite = scaricati - inizio > massimo; } m = scegli(); if (m && m.tutta && m.a.suo && (!num.length || m.preciso)) break; }
+      if (!m || !m.tutta) return { esito: limite ? 'lontano' : 'niente' }; return { esito: !num.length ? 'via' : m.preciso ? 'numero' : 'vicino', indirizzo: m.a };
+    }
+    return { edifici, numeri, vie, copri, cerca, vicini, completa, misura, get versione() { return versione; } };
+  }
+  return { BASE, Z, indice, cartella, livelli, archivio, riquadro, rettangolo, falda, area, distanza, zona, pulita };
+});
+</script>
 <script>/* Guida solare: dispersioni dell'edificio, potenza e consumo di riscaldamento, confronto tra generatori. Funzioni pure.
    Metodo mensile semplificato da UNI/TS 11300-1; potenza di progetto come somma di trasmissione e ventilazione. */
 (function (radice, fabbrica) {
@@ -983,7 +1087,7 @@ window.TermicaVista = { base: BASE, modulo, esiti, calcola, mostra, grafici, scr
 <script>/* Guida solare: interfaccia. Un solo elemento <guida-solare>, che oggi vive in una pagina
    e domani puo' essere registrato come pannello di Home Assistant senza cambiare i calcoli. */
 {
-const M = window.MotoreSolare, K = window.ComputoSolare, DATI = window.DATI_SOLARE, G = window.LuogoSolare, A = G.carica(window.COMUNI_SOLARE), TV = window.TermicaVista, Q = window.AlternativeSolare, T3 = window.TerziSolare, TT = window.TettoSolare;
+const M = window.MotoreSolare, K = window.ComputoSolare, DATI = window.DATI_SOLARE, G = window.LuogoSolare, A = G.carica(window.COMUNI_SOLARE), TV = window.TermicaVista, Q = window.AlternativeSolare, T3 = window.TerziSolare, TT = window.TettoSolare, MP = window.MappaSolare;
 const LATI = [['oE', 'Est', 90], ['oSE', 'Sud-est', 135], ['oS', 'Sud', 180], ['oSO', 'Sud-ovest', 225], ['oO', 'Ovest', 270]];
 const n0 = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 0, useGrouping: 'always' }), n1 = new Intl.NumberFormat('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 }), n2 = new Intl.NumberFormat('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), n3 = new Intl.NumberFormat('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 const eur = x => n0.format(Math.round(x)) + '\u00a0€', pct = x => n0.format(x * 100) + '%', kwh = x => n0.format(x) + '\u00a0kWh';
@@ -1008,6 +1112,7 @@ const trovaComune = k => { const [n, p] = String(k).split('|'); return A.nomi.fi
 const nomeC = c => `${c.nome} (${c.prov})`, REG = r => Object.keys(DATI.profili).find(k => k === r || r.startsWith(k)) || null;
 const campo = (id, et, un, att = '', aiuto = '') => `<label for="${id}"><span>${et}</span><span class="in"><input id="${id}" type="number" inputmode="decimal" ${att}><i>${un}</i></span>${aiuto ? `<small>${aiuto}</small>` : ''}</label>`;
 const scelta = (id, et, op, aiuto = '') => `<label for="${id}"><span>${et}</span><select id="${id}">${op.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>${aiuto ? `<small id="${id}-n">${aiuto}</small>` : ''}</label>`;
+const esc = t => String(t).replace(/[&<>"']/g, x => '&#' + x.charCodeAt(0) + ';');
 const L = (u, t) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
 
 const STILE = `
@@ -1037,7 +1142,7 @@ input[type=file]{font-size:14px;max-width:100%;min-height:44px}
 .sugg{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.4;border-radius:8px;padding:7px 10px;transform:translate(-50%,-100%);white-space:nowrap;display:none}
 .leg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px}.leg span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;background:var(--c)}
 .tab{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}th{font-weight:600;text-align:left;vertical-align:bottom;font-size:14px}td,th{padding:10px 12px 10px 0;border-bottom:1px solid var(--riga)}td+td,th+th{text-align:right;font-variant-numeric:tabular-nums}tr.scelta td{background:var(--pan)}tr.scelta td:first-child{box-shadow:inset 0 0 0 99px var(--pan);font-weight:600}td small{display:block;color:var(--ink2);font-weight:400}
-.riga{display:grid;grid-template-columns:78px minmax(0,1fr) 190px;gap:12px;align-items:center;font-size:15px}.riga .b{height:18px;background:var(--s3);border-radius:0 4px 4px 0;min-width:2px}.riga.disp{grid-template-columns:130px minmax(0,1fr) 110px}.tetto svg{width:100%;height:auto;max-height:420px;display:block}.tetto [data-t]{cursor:pointer;outline:none}.tetto [data-t]:focus-visible{stroke:var(--ink);stroke-width:.09}.riga.sens{grid-template-columns:230px minmax(0,1fr) 170px}.binario{background:var(--pan);border-radius:4px}.binario .b{display:block;border-radius:4px;background:var(--s1)}.riga.scelta{font-weight:600}
+.riga{display:grid;grid-template-columns:78px minmax(0,1fr) 190px;gap:12px;align-items:center;font-size:15px}.riga .b{height:18px;background:var(--s3);border-radius:0 4px 4px 0;min-width:2px}.riga.disp{grid-template-columns:130px minmax(0,1fr) 110px}.mappa{display:grid;gap:10px}#mp-corpo{display:grid;gap:10px}.mp-cerca{display:flex;gap:10px;align-items:end;flex-wrap:wrap}.mp-cerca label{flex:1 1 220px}.mp-g{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}@container (min-width:720px){.mp-g{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}}.mappa{container-type:inline-size}.mp-m{position:relative;align-self:start;border:1.5px solid var(--riga);border-radius:12px;overflow:hidden}.mp-m svg{display:block;width:100%;height:340px;touch-action:none;background:var(--pan)}.mp-z{position:absolute;right:8px;top:8px;display:grid;gap:6px}.mp-z button{width:44px;padding:0;font-size:20px}.mp-m .ed{fill:var(--grigio);stroke:var(--pan);stroke-width:.4;cursor:pointer}.mp-m .ed.qui{fill:var(--s1);stroke:var(--ink)}.mp-m .str{fill:none;stroke:var(--riga);stroke-width:4;stroke-linecap:round}.mp-m text{fill:var(--ink);font-size:2.6px;text-anchor:middle;pointer-events:none}.mp-m .lontano text{display:none}#mp-d{display:grid;gap:10px;align-content:start}#mp-d dl{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:0;font-size:15px}#mp-d dd{margin:0;font-weight:600;text-align:right}.mp-b{display:flex;flex-wrap:wrap;gap:8px}.tetto svg{width:100%;height:auto;max-height:420px;display:block}.tetto [data-t]{cursor:pointer;outline:none}.tetto [data-t]:focus-visible{stroke:var(--ink);stroke-width:.09}.riga.sens{grid-template-columns:230px minmax(0,1fr) 170px}.binario{background:var(--pan);border-radius:4px}.binario .b{display:block;border-radius:4px;background:var(--s1)}.riga.scelta{font-weight:600}
 .testo{font:16px Inter,system-ui,sans-serif;min-height:46px;width:100%;border:1.5px solid var(--riga);border-radius:8px;background:var(--bg);color:inherit;padding:9px 10px}.luogo{padding-bottom:4px}.scelte{display:flex;flex-wrap:wrap;gap:8px}.scelte:empty{display:none}.mini{min-height:44px;padding:6px 10px;font-size:14px}.segn b{font:600 21px/1.2 "Space Grotesk",system-ui,sans-serif}td{white-space:normal}td+td{white-space:nowrap}.si{color:var(--bene);font-weight:600}.no{color:var(--male);font-weight:600}
 .segn{border-top:2px solid var(--ink);padding-top:10px;display:grid;gap:4px}.mesi{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:10px}
 .fondo{background:var(--pan);padding-block:36px 48px}.fondo .due{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:28px 40px;margin-top:18px}.fondo ul{margin:8px 0 0;padding-left:20px}.fondo li{margin-bottom:8px}code{font-size:14px;overflow-wrap:anywhere}
@@ -1123,8 +1228,12 @@ ${campo('irpef', 'IRPEF che puoi ancora scalare', '€/anno', 'min="0" step="100
 <div class="esiti"><section id="s-luogo"><h2 id="t-luogo"></h2><p id="p-luogo"></p><div id="luogo-t" class="griglia due2 q4"></div><p class="nota" id="pvgis-l"></p></section>
 <div id="e-calore" class="esiti" hidden>${TV.esiti}</div><div id="e-sole" class="esiti">
 <section><h2 id="t-cum"></h2><p id="p-cum"></p><div class="graf" id="g-cum"></div><div class="leg" id="l-cum"></div></section>
-<section id="s-tetto"><h2 id="t-tetto"></h2><p id="p-tetto"></p><div id="tetto-d" class="griglia"></div><div><button type="button" class="bott" id="tettousa"></button> <button type="button" class="bott" id="tettotutti">Rimetti tutti</button></div><p class="nota" id="tetto-n"></p><div id="b-quanti"><h3 id="t-quanti"></h3><div class="tab" style="margin-top:8px"><table class="stack" id="quanti-t"></table></div><p class="nota" id="quanti-n"></p></div>
-<details><summary class="bott" style="display:inline-block">Come misuro il tetto</summary><ol style="margin:12px 0 0;padding-left:20px;display:grid;gap:8px"><li>Apri una mappa satellitare e usa lo strumento che misura le distanze: in Google Maps è “Misura distanza”, con il tasto destro.</li><li>Misura la gronda da un angolo all’altro, poi la distanza dalla gronda al colmo. Scegli “Dall’alto, su una mappa”: la converto io nella lunghezza vera, con l’inclinazione che hai scritto.</li><li>Per l’inclinazione guarda il progetto di casa. Una pendenza del 30% vale 17 gradi, del 35% 19, del 45% 24.</li><li>Controlla una misura dal vero, per esempio il muro sotto la gronda, e ricorda che la gronda sporge. Non salire sul tetto senza protezioni.</li></ol></details></section>
+<section id="s-tetto"><h2 id="t-tetto"></h2><p id="p-tetto"></p>
+<div class="mappa"><div id="mp-inizio"><button type="button" class="bott" id="mp-apri">Misura il tetto dalla mappa</button><p class="nota" style="margin-top:8px">Scarica dalla rete la zona attorno a casa. Il server della mappa vede quale riquadro chiedi, largo circa 1,7 km, e il tuo indirizzo di rete; non riceve la via, il numero né i dati del progetto.</p></div>
+<div id="mp-corpo" hidden><div class="mp-cerca"><label for="mp-ind"><span>Via e numero</span><input id="mp-ind" class="testo" type="text" autocomplete="off"></label><button type="button" class="bott" id="mp-trova">Trova</button></div><p class="nota" id="mp-n" role="status"></p>
+<div class="mp-g"><div class="mp-m"><svg id="mp-s" role="img" aria-label="Mappa degli edifici: per scegliere senza mouse usa la ricerca e il pulsante della casa accanto"></svg><div class="mp-z"><button type="button" class="bott mini" id="mp-piu" aria-label="Ingrandisci">+</button><button type="button" class="bott mini" id="mp-meno" aria-label="Rimpicciolisci">−</button></div></div><div id="mp-d" role="status"></div></div>
+<p class="nota">Mappa: ${L('https://overturemaps.org/', 'Overture Maps')}. Edifici: Microsoft e ${L('https://www.openstreetmap.org/copyright', 'contributori di OpenStreetMap')}, licenza ODbL. Numeri civici: dati pubblici italiani, CC BY 4.0.</p></div></div><div id="tetto-d" class="griglia"></div><div><button type="button" class="bott" id="tettousa"></button> <button type="button" class="bott" id="tettotutti">Rimetti tutti</button></div><p class="nota" id="tetto-n"></p><div id="b-quanti"><h3 id="t-quanti"></h3><div class="tab" style="margin-top:8px"><table class="stack" id="quanti-t"></table></div><p class="nota" id="quanti-n"></p></div>
+<details><summary class="bott" style="display:inline-block">Come misuro il tetto</summary><ol style="margin:12px 0 0;padding-left:20px;display:grid;gap:8px"><li>La via più rapida è “Misura il tetto dalla mappa”, qui sopra. Per una misura più precisa apri una mappa satellitare e usa lo strumento che misura le distanze: in Google Maps è “Misura distanza”, con il tasto destro.</li><li>Misura la gronda da un angolo all’altro, poi la distanza dalla gronda al colmo. Scegli “Dall’alto, su una mappa”: la converto io nella lunghezza vera, con l’inclinazione che hai scritto.</li><li>Per l’inclinazione guarda il progetto di casa. Una pendenza del 30% vale 17 gradi, del 35% 19, del 45% 24.</li><li>Controlla una misura dal vero, per esempio il muro sotto la gronda, e ricorda che la gronda sporge. Non salire sul tetto senza protezioni.</li></ol></details></section>
 <section id="s-storia"><h2 id="t-storia"></h2><p id="p-storia"></p><details><summary class="bott" style="display:inline-block">Mostra anno per anno</summary><div class="tab" style="margin-top:12px"><table class="stack" id="storia-t"></table></div></details><p class="nota" id="storia-n"></p></section>
 <section id="s-prest"><h2 id="t-prest"></h2><p id="p-prest"></p><div id="prest-t" class="griglia due2 q4"></div><p class="nota">Il rientro con il prestito conta anche gli interessi e le spese iniziali.</p></section>
 <section id="s-diag" hidden><h2 id="t-diag"></h2><p class="nota">Inserisci la produzione letta sull’inverter o sul contatore, in kWh. I mesi vuoti restano fuori dal confronto.</p><div class="mesi">${MESI.map((m, i) => `<label for="mis${i}"><span>${m}</span><span class="in"><input id="mis${i}" type="number" inputmode="decimal" min="0" step="1"></span></label>`).join('')}</div>
@@ -1169,6 +1278,7 @@ ${TV.fonti(L)}
 <li>Ottimizzatori: recupero del 36% ${L('https://www.mdpi.com/1996-1073/16/2/970', 'misurato su 542 Tigo')}; con ombre leggere la stringa semplice rende uguale o di più (${L('https://www.pv-magazine.com/2024/12/06/string-inverters-best-for-partially-shaded-pv-systems-says-iea-pvps/', 'IEA PVPS 2024')}, ${L('https://www.solarquotes.com.au/blog/panel-optimisers-danish-study/', 'prova danese')}, ${L('https://digitalcollection.zhaw.ch/handle/11475/27169', 'ZHAW')}). Prezzi: ${L('https://www.mrwatt.eu/it/negozio/ottimizzatori-di-potenza-fotovoltaico/ottimizzatore-solaredge-s500b-500w-voc-125v.html', 'SolarEdge S500B')}, ${L('https://www.gssolar.eu/it/prodotti/ottimizzatore-tigo-ts4-o', 'Tigo TS4-A-O')}, ${L('https://www.greeneconomy.it/it/inverter/1092-solaredge-home-hub-se3680h-rwbmnbf54.html', 'inverter SolarEdge')}. Le ore di montaggio sono una stima mia.</li>
 <li>Bluetti: prezzi del negozio ufficiale (${L('https://it.bluettipower.eu/products/ep760-b500-backup-della-batteria-domestica', 'EP760')}, ${L('https://it.bluettipower.eu/products/bluetti-ep600-b500-backup-domestico', 'EP600')}) e di una ${L('https://en.techreviewer.de/bluetti-ep2000-flexibler-energiespeicher-fuer-unabhaengige-energieversorgung/', 'recensione')} per EP2000; resa e consumo dalla ${L('https://iqcom.cloud/user/pages/03.energy/02.bluetti/02.ep-series/03.ep600-b500/EP600%20Technical%20Specification%20V1.1.pdf', 'scheda EP600')}; CEI 0-21 dal ${L('https://bluetti.com/wp-content/uploads/2025/01/%E7%94%B5%E5%AD%90%E7%89%88-EP600-flyer-fr-V2.0-EU.pdf', 'volantino EP600')}. Ho letto per intero solo la scheda EP600; prezzi e volantino li conosco dai risultati di ricerca: chiedi un preventivo.</li>
 <li>Prestito, orizzonte, orientamento migliore e quota già recuperata: codice adattato da ${L('https://github.com/AntoG00/PVLab', 'PV Lab')} e ${L('https://github.com/archeido-srl/solariq', 'SolarIQ')}, con licenza ${L('https://polyformproject.org/licenses/noncommercial/1.0.0', 'PolyForm Noncommercial 1.0.0')}. Required Notice: Copyright 2026 Antonio Guida. Required Notice: Copyright Archeido S.r.l. (https://archeido.com). Questa pagina è solo per uso non commerciale. I prezzi storici sono medie approssimate: per il 2023 ARERA indica una ${L('https://www.arera.it/fileadmin/allegati/docs/24/62-2024-I-eel_-_integrazione.pdf', 'media di 0,388 €/kWh')}, quote fisse comprese, contro lo 0,301 usato qui.</li>
+<li>Misure dalla mappa: rettangolo più piccolo che contiene la sagoma dell’edificio. Quasi tutte le sagome sono riconosciute in automatico dalle foto aeree. Il lettore è stato provato su 276 edifici di un comune piemontese: rispetto ai dati di partenza lo scarto tipico è di 13-17 cm, il massimo circa mezzo metro. Non è un confronto con misure prese dal vero.</li>
 <li>Spazio sul tetto: distanza dai bordi di 0,6 m sul tetto piano dai ${L('https://catalogue-test.k2-systems.com/media/29/b2/e3/S-Dome-6-Xpress-assembly-it.pdf', 'manuali K2')}, 1 m per gli edifici soggetti a controllo dalla ${L('https://www.vigilfuoco.it/sites/default/files/2025-09/COORD_NOTA_01_09_2025_n_14030_linee_guida_FV.pdf', 'nota dei Vigili del Fuoco')} (letti solo dai risultati di ricerca); sulla falda da 0,3 a 0,5 m è pratica di posa: non ho trovato una norma nazionale che fissi questa misura per le case, controlla il regolamento edilizio del comune. Tra un modulo e l’altro lascio 2 cm. Spazio tra le file: sole di mezzogiorno del 21 dicembre, come nel materiale del corso.</li>
 <li>Ioni di sodio: resa, cicli e vita sono ipotesi mie, non dati misurati.</li></ul></div>
 <div><h3>Norme e prezzi al 28 dicembre 2026</h3><ul>
@@ -1201,6 +1311,7 @@ class GuidaSolare extends HTMLElement {
     this.$('indirizzo').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(this.attI); this.indirizzo(); } });
     this.$('scelte').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) this.scegliComune(+b.dataset.c); });
     this.$('mod-t').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; const m = G.MODULI.find(x => x.id === b.dataset.m); this.s.wp = m.wp; this.s.gP = m.gP; this.s.pz.modulo = m.prezzo; if (this.s.mAlt !== m.a || this.s.mLarg !== m.l) { this.s.mAlt = m.a; this.s.mLarg = m.l; this.s.tTolti = ''; } this.scrivi(); this.salva(); this.calcola(); this.$('mod-n').textContent = `${m.nome} è ora nel computo: potenza, coefficiente e prezzo. Per tensioni e correnti copia i dati dalla scheda.`; });
+    this.mappaEventi();
     this.$('tetto-d').addEventListener('click', e => this.togli(e.target.closest('[data-t]'))); this.$('tetto-d').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { const b = e.target.closest('[data-t]'); if (b) { e.preventDefault(); this.togli(b); } } });
     this.$('tettotutti').addEventListener('click', () => { this.s.tTolti = ''; this.salva(); this.calcola(); });
     this.$('tettousa').addEventListener('click', () => { const t = this.ris.tetto; if (t && t.n) this.metti(this.ris.dividi ? this.ris.nOra : t.n); });
@@ -1217,7 +1328,67 @@ class GuidaSolare extends HTMLElement {
     if (misuratiMesi) this.s.misurati = misuratiMesi.map(x => x == null ? '' : x);
     this.scrivi(); this.calcola();
   }
-  /* L'indirizzo non viene salvato ne' inviato: serve solo a riconoscere il comune. */
+  /* ---- mappa degli edifici: si scarica solo dopo il tocco sul pulsante ---- */
+  mappaEventi() {
+    const $ = i => this.$(i), svg = $('mp-s'), dita = new Map(); let mosso = 0, tra = 0;
+    $('mp-apri').addEventListener('click', () => { $('mp-inizio').hidden = true; $('mp-corpo').hidden = false; $('mp-ind').value = $('indirizzo').value; this.mappaApri(); $('mp-ind').focus(); });
+    $('mp-trova').addEventListener('click', () => this.mappaCerca()); $('mp-ind').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); this.mappaCerca(); } });
+    const zoom = k => { if (this.mp) { this.mp.v.w *= k; this.mappaVista(); } }; $('mp-piu').addEventListener('click', () => zoom(.6)); $('mp-meno').addEventListener('click', () => zoom(1.6));
+    svg.addEventListener('wheel', e => { if (!this.mp) return; e.preventDefault(); zoom(e.deltaY > 0 ? 1.15 : .87); }, { passive: false });
+    svg.addEventListener('pointerdown', e => { if (!dita.size) mosso = 0; dita.set(e.pointerId, [e.clientX, e.clientY]); tra = 0; });
+    svg.addEventListener('pointermove', e => { const p = dita.get(e.pointerId); if (!p || !this.mp) return; const v = this.mp.v, k = v.w / svg.clientWidth, x = e.clientX - p[0], y = e.clientY - p[1]; dita.set(e.pointerId, [e.clientX, e.clientY]); mosso += Math.abs(x) + Math.abs(y);
+      if (dita.size === 1) { v.x -= x * k; v.y -= y * k; this.mappaVista(); } else { const [a, b] = [...dita.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (tra) zoom(tra / d); tra = d; } });
+    for (const n of ['pointerup', 'pointercancel', 'pointerleave']) svg.addEventListener(n, e => { dita.delete(e.pointerId); tra = 0; });
+    svg.addEventListener('click', e => { const b = e.target.closest('[data-e]'); if (b && mosso < 8) { this.giroM = (this.giroM || 0) + 1; this.$('mp-n').textContent = ''; this.mp.vicini = null; this.mappaScegli(b.dataset.e); } });
+    $('mp-d').addEventListener('click', e => { const b = e.target.closest('[data-az]'); if (b) this.mappaAzione(b.dataset.az); });
+  }
+  mappaApri() {
+    const c = this.luogo, u = c.nome + '|' + c.prov; if (this.mp && this.mp.u === u) return this.mp;
+    const rete = async (url, h) => { const f = await fetch(url, { headers: h, referrerPolicy: 'no-referrer', credentials: 'omit' }); if (!f.ok) throw new Error('mappa ' + f.status); return f; };
+    this.mp = { u, v: { x: 0, y: 0, w: 420 }, z: MP.zona({ lat: c.lat, lon: c.lon, comune: c.nome, testo: async x => (await rete(x)).text(), leggi: async (x, a, b) => new Uint8Array(await (await rete(x, { Range: `bytes=${a}-${b}` })).arrayBuffer()) }), sel: null, girato: false, vicini: null };
+    this.$('mp-s').innerHTML = ''; this.$('mp-d').innerHTML = '<p>Scrivi via e numero, oppure trascina la mappa e tocca casa tua.</p>'; this.mappaVista(); return this.mp;
+  }
+  mappaErrore() { this.$('mp-n').innerHTML = `Non riesco a scaricare la mappa: manca la rete, oppure questa pagina non può usarla. Prova dalla ${L('https://amicoen-ops.github.io/guida-solare/guida-solare/guida-solare.html', 'guida online')}, o misura a mano come spiegato sotto.`; }
+  mappaVista() {
+    const m = this.mp, svg = this.$('mp-s'), v = m.v; v.w = Math.min(1300, Math.max(30, v.w)); const r = (svg.clientHeight || 340) / (svg.clientWidth || 340);
+    svg.setAttribute('viewBox', [v.x - v.w / 2, v.y - v.w * r / 2, v.w, v.w * r].map(x => x.toFixed(2)).join(' ')); svg.firstElementChild?.classList.toggle('lontano', v.w > 330);
+    clearTimeout(this.attM); this.attM = setTimeout(async () => { if (this.mp !== m) return; const n = this.$('mp-n'), q = [v.x - v.w / 2, v.y - v.w * r / 2, v.x + v.w / 2, v.y + v.w * r / 2]; if (!m.z.edifici.size && !/^Cerco/.test(n.textContent)) n.textContent = 'Scarico la zona…';
+      try { await m.z.copri(['buildings', 'addresses', 'transportation'], ...q); if (this.mp === m) { this.mappaDisegna(); if (n.textContent === 'Scarico la zona…') n.textContent = m.z.edifici.size ? '' : 'Qui la mappa non ha edifici: spostati verso casa tua.'; } } catch { if (this.mp === m) this.mappaErrore(); } }, 200);
+  }
+  mappaDisegna() {
+    const m = this.mp, z = m.z, svg = this.$('mp-s'), t = x => esc(String(x)), k = [z.edifici.size, z.vie.size, z.numeri.length].join(); 
+    if (m.k !== k) { m.k = k; const nomi = new Map(); for (const s of z.vie.values()) for (const l of s.linee) if (s.nome && l.length > (nomi.get(s.nome) || []).length) nomi.set(s.nome, l); const p = q => q.map(x => x[0].toFixed(1) + ',' + x[1].toFixed(1)).join(' ');
+      svg.innerHTML = '<g>' + [...z.vie.values()].map(s => s.linee.map(l => `<polyline class="str" points="${p(l)}"/>`).join('')).join('') + [...z.edifici.values()].filter(e => e.area > 0).map(e => e.pezzi.map(g => `<polygon class="ed" data-e="${t(e.id)}" points="${p(g)}"/>`).join('')).join('') + z.numeri.map(a => `<text x="${a.p[0].toFixed(1)}" y="${a.p[1].toFixed(1)}">${t(a.n)}</text>`).join('') + [...nomi].map(([n, l]) => { const q = l[l.length >> 1]; return `<text style="font-size:4px;fill:var(--ink2)" x="${q[0].toFixed(1)}" y="${q[1].toFixed(1)}">${t(n)}</text>`; }).join('') + '<circle id="mp-c" r="3" cx="-1e5" cy="0" fill="none" stroke="var(--s2)" stroke-width=".8" pointer-events="none"/></g>'; }
+    svg.firstElementChild.classList.toggle('lontano', m.v.w > 330); svg.querySelectorAll('.ed').forEach(e => e.classList.toggle('qui', !!m.sel && e.dataset.e === m.sel.id)); if (m.punto) { const c = svg.querySelector('#mp-c'); c.setAttribute('cx', m.punto[0]); c.setAttribute('cy', m.punto[1]); }
+  }
+  async mappaCerca() {
+    const m = this.mappaApri(), n = this.$('mp-n'), t = this.$('mp-ind').value, giro = this.giroM = (this.giroM || 0) + 1, vale = () => this.mp === m && this.giroM === giro; n.textContent = 'Cerco tra i numeri civici della zona…';
+    try {
+      const r = await m.z.cerca(t, { centro: [m.v.x, m.v.y] }); if (!vale()) return;
+      if (!r.indirizzo) { n.textContent = r.esito === 'vuoto' ? 'Scrivi il nome della via.' : r.esito === 'lontano' ? 'Non l’ho trovata qui vicino. Sposta la mappa verso casa tua e riprova.' : `Non trovo questa via a ${m.u.split('|')[0]}. Controlla il nome, oppure trascina la mappa e tocca casa tua.`; return; }
+      const a = r.indirizzo, nome = a.via.toLowerCase().replace(/(^|[\s'’.])(\p{L})/gu, x => x.toUpperCase()); m.punto = a.p; m.v = { x: a.p[0], y: a.p[1], w: 130 }; this.mappaVista(); await m.z.copri(['buildings'], a.p[0] - 60, a.p[1] - 60, a.p[0] + 60, a.p[1] + 60); if (!vale()) return; m.vicini = m.z.vicini(a.p).map(e => e.id); this.mappaDisegna();
+      n.textContent = (r.esito === 'numero' ? `${nome} ${a.n}. ` : r.esito === 'via' ? `${nome}: manca il numero, ti mostro il ${a.n}. ` : `Il numero cercato non c’è: ti mostro ${nome} ${a.n}. `) + (m.vicini.length ? 'I numeri sono segnati sulla strada: controlla che la casa in blu sia la tua.' : 'Vicino non ci sono edifici disegnati.');
+      if (m.vicini.length) await this.mappaScegli(m.vicini[0]);
+    } catch { if (vale()) this.mappaErrore(); }
+  }
+  async mappaScegli(id) {
+    const m = this.mp, e = m.z.edifici.get(id); if (!e) return; m.girato = false; try { await m.z.completa(e); } catch { this.mappaErrore(); return; } m.sel = e.rett ? e : null; m.k = e.tagliato ? '' : m.k; this.mappaDisegna(); this.mappaMisure();
+  }
+  mappaMisure() {
+    const m = this.mp, e = m.sel, d = this.$('mp-d'); if (!e) { d.innerHTML = '<p>Questa sagoma non si può misurare.</p>'; return; }
+    const piano = this.s.tetto === 'piano', f = MP.falda(e.rett, m.girato), pun = g => ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ovest', 'ovest', 'nord-ovest'][Math.round(g / 45) % 8], b = (a, t) => `<button type="button" class="bott mini" data-az="${a}">${t}</button>`;
+    d.innerHTML = `<dl>${piano ? `<dt>Lato lungo</dt><dd>${n1.format(e.rett.lungo)} m</dd><dt>Lato corto</dt><dd>${n1.format(e.rett.corto)} m</dd>` : `<dt>Larghezza, lungo la gronda</dt><dd>${n1.format(f.largo)} m</dd><dt>Profondità di una falda, dall’alto</dt><dd>${n1.format(f.prof)} m</dd><dt>Falda più a sud</dt><dd>${f.az}°, ${pun(f.az)}</dd>`}<dt>Superficie in pianta</dt><dd>${n0.format(e.area)} m²</dd></dl>`
+      + (e.pieno < .85 ? '<p class="nota"><b>Sagoma irregolare:</b> può essere una casa a L o più case unite. Le misure sono del rettangolo che la contiene, quindi troppo grandi: correggile con la tua parte.</p>' : '') + `<div class="mp-b">${piano ? b('piano', 'Usa queste misure') : b('una', 'Usa questa falda') + b('due', 'Usa le due falde') + b('gira', 'Colmo sull’altro lato')}${m.vicini && m.vicini.length > 1 ? b('altra', 'È la casa accanto') : ''}</div>`
+      + `<p class="nota">${piano ? '' : `Suppongo due falde uguali, con il colmo ${m.girato ? 'lungo il lato corto' : 'lungo il lato lungo'}. L’inclinazione la mappa non la sa: controllala in “Impianto fotovoltaico”. `}Possibile errore di circa un metro: verifica un lato dal vero.</p>`;
+  }
+  mappaAzione(a) {
+    const m = this.mp, s = this.s, e = m.sel; if (a === 'altra') { const i = m.vicini.indexOf(e.id); this.mappaScegli(m.vicini[(i + 1) % m.vicini.length]).then(() => this.$('mp-d').querySelector('[data-az=altra]')?.focus()); return; }
+    if (a === 'gira') { m.girato = !m.girato; this.mappaMisure(); this.$('mp-d').querySelector('[data-az=gira]').focus(); return; }
+    const f = MP.falda(e.rett, m.girato), t = x => Math.round(x * 10) / 10; s.tTolti = ''; s.tColmo = '';
+    if (a === 'piano') { s.tLargo = t(e.rett.lungo); s.tProf = t(e.rett.corto); s.falde = 'una'; } else { s.tMis = 'mappa'; s.tLargo = f.largo; s.tProf = f.prof; s.az = f.az; if (a === 'due') { if (s.falde === 'una') s.falde = 'due'; s.tLargo2 = f.largo; s.tProf2 = f.prof; s.tColmo2 = ''; s.az2 = f.az2; s.incl2 = s.incl; s.quota2 = 50; } else s.falde = 'una'; }
+    this.scrivi(); this.salva(); this.calcola(); this.$('mp-n').textContent = e.pieno < .85 ? 'Misure messe nel progetto, ma sono troppo grandi: correggi larghezza e profondità in “Spazio sul tetto” con la tua parte di casa.' : 'Misure messe nel progetto. Qui sotto vedi quanti moduli entrano.';
+  }
+  /* L'indirizzo non viene salvato ne' inviato: serve solo a riconoscere il comune e, sulla mappa, a trovare la via tra quelle gia' scaricate. */
   indirizzo() {
     const t = this.$('indirizzo').value, r = t.trim().length > 2 ? G.cerca(A, t) : null, box = this.$('scelte'), nota = this.$('ind-n');
     if (!t.trim()) { box.innerHTML = ''; return this.scrivi(); }
@@ -1414,6 +1585,7 @@ class GuidaSolare extends HTMLElement {
     this.mostra();
   }
   luogoVista() {
+    if (this.mp && !this.$('mp-corpo').hidden && this.mp.u !== this.luogo.nome + '|' + this.luogo.prov) this.mappaApri();
     const R = this.ris, c = this.luogo, $ = id => this.$(id), te = G.tProgetto(A, c), nv = G.neve(c), incl = this.val('incl', 0, 90), kw = this.val('kwp', 0, 200), resa = kw > 0 ? R.pvN.anno / kw : null, calore = this.s.modo === 'calore';
     $('t-luogo').textContent = calore ? `${c.nome}: ${n0.format(c.gg)} gradi giorno, zona ${c.zona}` : resa ? `A ${c.nome} un kWp produce ${n0.format(resa)} kWh l’anno` : `Il clima di ${c.nome}`;
     const p = c.pvgis, inc = Math.max(5, Math.round(p.varia * 100));
@@ -1488,7 +1660,7 @@ class GuidaSolare extends HTMLElement {
     $('tettousa').hidden = !t || !t.n || t.manca2 || (t.n === R.nOra && !R.dividi); $('tettotutti').hidden = !via; $('b-quanti').hidden = R.quanti.length < 2;
     if (!t) {
       $('tetto-d').innerHTML = ''; T('t-tetto', R.max == null ? 'Quanti moduli entrano sul tuo tetto?' : R.nonEntra ? `Lo spazio non basta: ${ent(R.max, 'circa ')}` : `Lo spazio basta: ${ent(R.max, 'circa ')}`);
-      T('p-tetto', R.max == null ? `Servono due misure, in “Spazio sul tetto”: larghezza e profondità della falda. I ${kw(R.nOra)} di adesso sono ${md(R.nOra)}, circa ${n0.format(R.nOra * this.opz('mAlt', 1.762, .5, 3) * this.opz('mLarg', 1.134, .3, 2) * 1.06)} m² senza contare i bordi.` : 'Dai soli metri quadri il conto è approssimato: con larghezza e profondità ti dico anche come disporli.'); T('tetto-n', '');
+      T('p-tetto', R.max == null ? `Servono due misure, larghezza e profondità della falda: scrivile in “Spazio sul tetto” o prendile dalla mappa qui sotto. I ${kw(R.nOra)} di adesso sono ${md(R.nOra)}, circa ${n0.format(R.nOra * this.opz('mAlt', 1.762, .5, 3) * this.opz('mLarg', 1.134, .3, 2) * 1.06)} m² senza contare i bordi.` : 'Dai soli metri quadri il conto è approssimato: con larghezza e profondità ti dico anche come disporli.'); T('tetto-n', '');
     } else {
       T('t-tetto', t.manca2 ? `Sulla prima falda ${ent(t.a.netti)}` : `Sul tuo tetto ${ent(t.n)}${t.n ? `: ${kw(t.n)}` : ''}`);
       const dis = (d, nome) => `${nome}${d.netti ? `${md(d.netti)} in ${d.verso === 'v' ? 'verticale' : 'orizzontale'} su ${n0.format(d.righe.length)} ${d.righe.length === 1 ? 'fila' : 'file'}` : 'nessun modulo'}`;
