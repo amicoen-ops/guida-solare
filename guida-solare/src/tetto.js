@@ -5,9 +5,9 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   const RAD = Math.PI / 180, GIOCO = .02;
-  /* Bordi liberi: 0,3 m sulla falda e' una stima, 0,6 m sul tetto piano e' il minimo dei manuali K2.
+  /* Bordi liberi: sulla falda da 0,3 a 0,5 m, pratica di posa (si calcola con 0,5); 0,6 m sul tetto piano e' il minimo dei manuali K2.
      1 m dove l'edificio e' soggetto ai controlli dei Vigili del Fuoco (nota DCPREV 14030/2025). */
-  const MARGINE = { falda: .3, piano: .6 };
+  const MARGINE = { falda: .5, faldaMin: .3, piano: .6 };
   /* Una lunghezza presa dall'alto, su una mappa, e' piu' corta di quella vera sulla falda. */
   const lunghezzaFalda = (pianta, incl) => pianta / Math.cos(Math.min(80, Math.max(0, incl)) * RAD);
   /* Spazio in pianta tra due file inclinate: niente ombra a mezzogiorno del 21 dicembre. */

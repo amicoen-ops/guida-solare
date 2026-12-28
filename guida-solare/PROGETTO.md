@@ -17,7 +17,7 @@
 - `dati/dati.json`: anno solare PVGIS (45 N, 8 E) e profili orari ARERA 2025
 - `dati/comuni.json`: 7.896 comuni; si ricrea con `dati/estrai_comuni.py` e poi `dati/tara_pvgis.js`
 - `dati/fonti/pvgis_it_yield.csv`: 527 punti PVGIS 5.3 (Kaleb Kassa, licenza MIT; dati © Unione europea)
-- `costruisci.py`: rigenera la pagina. Test: `node --test test/*.test.js` (61)
+- `costruisci.py`: rigenera la pagina. Test: `node --test test/*.test.js` (62)
 
 **Consegne**
 1. Ottimizzazione: autoconsumo, batterie a confronto, diagnosi, rientro. **Fatta.**
@@ -38,7 +38,7 @@
 
 **Dati deboli.** Batteria al sale (costo da fonti vecchie, consumo da uno studio simulato), ioni di sodio (ipotesi), costi unitari del fotovoltaico, prezzi dei moduli Jinko e REC, caldaie a pellet e a legna, finestre, piccoli guasti, prezzo del GPL. Per Bluetti: resa, consumo a vuoto e profondità di scarica letti nella scheda EP600; prezzi solo dai risultati di ricerca; certificato CEI 0-21 di EP760 ed EP2000 non trovato. Per gli ottimizzatori: un solo valore medio di recupero, le ombre vere cambiano da tetto a tetto. La lettura della curva di carico del distributore è provata solo su file costruiti da me.
 
-**Spazio sul tetto.** Bordo di 0,3 m sulla falda: stima, non una regola. 0,6 m sul tetto piano (manuali K2) e 1 m per gli edifici soggetti ai Vigili del Fuoco: letti solo dai risultati di ricerca. Moduli tutti nello stesso verso; camini e ombre si tolgono a mano. Il computo suppone moduli in verticale su due profili: con i moduli in orizzontale il costo della struttura cambia un po'.
+**Spazio sul tetto.** Bordo sulla falda da 0,3 a 0,5 m, scelta dell'autore: il conto usa 0,5 e mostra anche il risultato a 0,3. Cercata il 28 dicembre 2026 una norma nazionale che fissi questa misura per le case: non trovata. 0,6 m sul tetto piano (manuali K2) e 1 m per gli edifici soggetti ai Vigili del Fuoco: letti solo dai risultati di ricerca. Moduli tutti nello stesso verso; camini e ombre si tolgono a mano. Il computo suppone moduli in verticale su due profili: con i moduli in orizzontale il costo della struttura cambia un po'.
 
 **Prezzi storici.** Medie approssimate di SolarIQ. Il 2022 (0,371) è vicino alla media ARERA (0,364), il 2023 (0,301) è più basso (0,388): per questo la guida mostra anche un intervallo del 20%. Non è provato con le bollette vere di un impianto.
 
