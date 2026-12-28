@@ -1,7 +1,7 @@
 /* Guida solare: dal comune al clima. Funzioni pure: nessuna ricerca in rete, l'indirizzo resta sul dispositivo. */
 (function (radice, fabbrica) {
-  if (typeof module === 'object' && module.exports) module.exports = fabbrica(require('./motore.js')); else radice.LuogoSolare = fabbrica(radice.MotoreSolare);
-})(typeof self !== 'undefined' ? self : this, function (M) {
+  if (typeof module === 'object' && module.exports) module.exports = fabbrica(require('./motore.js'), require('./moduli.js')); else radice.LuogoSolare = fabbrica(radice.MotoreSolare, radice.ModuliSolare);
+})(typeof self !== 'undefined' ? self : this, function (M, MS) {
   'use strict';
   const RAD = Math.PI / 180, G = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31], MEDIO = [17, 47, 75, 105, 135, 162, 198, 228, 258, 288, 318, 344], L = 45;
   /* Temperature di progetto: DPR 1052/1977, allegato 1 (Gazzetta Ufficiale 6/2/1978), una per capoluogo. */
@@ -76,13 +76,7 @@
   }
 
   /* Moduli a confronto: dati di targa dei costruttori, prezzi indicativi IVA esclusa di dicembre 2026. */
-  const MODULI = [
-    { id: 'trina', nome: 'Trina Vertex S+ 450', tec: 'TOPCon', wp: 450, gP: -.29, a: 1.762, l: 1.134, neve: 5400, anno1: 1, calo: .4, gar: '25 / 30', prezzo: 75, pvel: '8 prove su 8' },
-    { id: 'jinko', nome: 'Jinko Tiger Neo 450', tec: 'TOPCon', wp: 450, gP: -.29, a: 1.762, l: 1.134, neve: 6000, anno1: 1, calo: .4, gar: '15 / 30', prezzo: 70, pvel: '7 prove su 8' },
-    { id: 'longi', nome: 'LONGi Hi-MO X10 475', tec: 'contatti posteriori', wp: 475, gP: -.26, a: 1.8, l: 1.134, neve: 5400, anno1: 1, calo: .35, gar: '15 / 30', prezzo: 76, pvel: '7 prove su 8' },
-    { id: 'aiko', nome: 'AIKO Neostar 475', tec: 'contatti posteriori', wp: 475, gP: -.26, a: 1.757, l: 1.134, neve: 5400, anno1: 1, calo: .35, gar: '15-25 / 30', prezzo: 89, pvel: '7 prove su 8' },
-    { id: 'rec', nome: 'REC Alpha Pure-RX 460', tec: 'eterogiunzione', wp: 460, gP: -.24, a: 1.728, l: 1.205, neve: 7000, anno1: 2, calo: .25, gar: '25 / 25', prezzo: 180, pvel: 'non trovato' }
-  ];
+  const MODULI = MS.CONFRONTO;   // misure e potenza dalle schede tecniche, vedi moduli.js
   /* o: resa kWh/kWp del luogo con il modulo di riferimento, peso mensile, valore €/kWh, kwp voluti, area di tetto (null = libera), quanti(modulo): moduli che entrano, se il tetto e' misurato. */
   function confrontaModuli({ c, rif, cella, mesi, resa, valore, kwp, area, quanti = null, incl, ricarico = 1.276 * 1.1, prezzi = {}, anni = 25 }) {
     const tot = mesi.reduce((a, x) => a + x, 0), tc = mesi.reduce((a, x, m) => a + x * (cella[m] + (c ? c.t[m] - rif.t[m] : 0)), 0) / tot, carico = c ? tettoNeve(c, incl) : 0;

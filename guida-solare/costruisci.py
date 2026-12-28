@@ -2,7 +2,7 @@
 import pathlib
 q = pathlib.Path(__file__).parent
 leggi = lambda p: (q / p).read_text(encoding='utf8')
-assert '</script' not in leggi('src/interfaccia.js') + leggi('src/motore.js') + leggi('src/computo.js') + leggi('src/luogo.js') + leggi('src/alternative.js') + leggi('src/terzi.js') + leggi('src/tetto.js') + leggi('src/mappa.js') + leggi('src/riscaldamento.js') + leggi('src/interfaccia-termica.js') + leggi('dati/dati.json') + leggi('dati/comuni.json')
+assert '</script' not in leggi('src/interfaccia.js') + leggi('src/motore.js') + leggi('src/computo.js') + leggi('src/luogo.js') + leggi('src/alternative.js') + leggi('src/terzi.js') + leggi('src/tetto.js') + leggi('src/moduli.js') + leggi('src/mappa.js') + leggi('src/disegno.js') + leggi('src/vista3d.js') + leggi('src/interfaccia-disegno.js') + leggi('src/riscaldamento.js') + leggi('src/interfaccia-termica.js') + leggi('dati/dati.json') + leggi('dati/comuni.json')
 html = f'''<!DOCTYPE html>
 <html lang="it"><head><meta charset="utf-8"><title>Guida solare</title>
 <meta name="claude:search" content="Calcolatore in italiano per fotovoltaico nuovo ed esistente, batterie e riscaldamento, tarato sul comune della casa. Si inseriscono investimento, consumi, tetto e prezzo dell'energia e si legge in quanti anni si rientra della spesa. Confronta batterie LFP, NMC, al sale e a ioni di sodio, con diagnosi della resa. Fascia gialla con il risultato sempre visibile, grafici e tabelle.">
@@ -14,11 +14,15 @@ html = f'''<!DOCTYPE html>
 <script>{leggi('src/motore.js')}</script>
 <script>{leggi('src/computo.js')}</script>
 <script>window.COMUNI_SOLARE={leggi('dati/comuni.json')};</script>
+<script>{leggi('src/moduli.js')}</script>
 <script>{leggi('src/luogo.js')}</script>
 <script>{leggi('src/alternative.js')}</script>
 <script>{leggi('src/terzi.js')}</script>
 <script>{leggi('src/tetto.js')}</script>
 <script>{leggi('src/mappa.js')}</script>
+<script>{leggi('src/disegno.js')}</script>
+<script>{leggi('src/vista3d.js')}</script>
+<script>{leggi('src/interfaccia-disegno.js')}</script>
 <script>{leggi('src/riscaldamento.js')}</script>
 <script>{leggi('src/interfaccia-termica.js')}</script>
 <script>{leggi('src/interfaccia.js')}</script>

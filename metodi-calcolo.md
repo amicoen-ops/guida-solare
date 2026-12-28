@@ -167,7 +167,7 @@ A sud il montaggio integrato costa circa 4%. Est e ovest rendono circa l'80% del
 1. **Orizzonte lontano**: `userhorizon` di PVGIS. Annulla la diretta quando il sole è sotto il profilo.
 2. **File parallele**, passo per non avere ombra a mezzogiorno del 21/12: `h = 90 − lat − 23,45`; `d = B·sin β/tan h`; passo = `B·cos β + d`.
 3. **Diffusa coperta dalla fila davanti**: angolo medio di Passias ([pvlib shading.py](https://github.com/pvlib/pvlib-python/blob/v0.16.2/pvlib/shading.py)).
-4. **Ostacolo vicino** (camino, abbaino): la perdita elettrica supera la quota d'area ombreggiata, per effetto di diodi e stringhe. Una stima affidabile richiede la curva I-V. Nel calcolatore va mostrato un intervallo: minimo = quota d'area, massimo = intera stringa.
+4. **Ostacolo vicino** (camino, abbaino): la perdita elettrica supera la quota d'area ombreggiata, per effetto di diodi e stringhe. Una stima affidabile richiede la curva I-V. Nel calcolatore va mostrato un intervallo: minimo = quota d'area, massimo = intera stringa. Con il tetto disegnato la guida usa la geometria vera, un terzo di modulo per diodo: vedi `guida-solare/PROGETTO.md`.
 
 **Prova 1.8 [MANO]**: lat 45°, B=1,72 m, β=30° → h=21,55°, d=2,178 m, passo 3,667 m, GCR=0,469.
 **[LIB]**: β=30°, GCR=0,5 → angolo medio 10,003°, perdita di diffusa 0,760%.
