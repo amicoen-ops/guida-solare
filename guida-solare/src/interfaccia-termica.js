@@ -68,9 +68,9 @@ function calcola({ s, vista, luogo: c, M, G, A, R, L0, prezzi, fisco, bat, costo
       const base = prima - 70 + w.risparmioAnno1; return { w, h, flussi: w.flussi.map((q, t) => q + h.flussi[t] - (t ? (1 - f) * base : 0)) };
     };
     const u = fai(1), fl = u.flussi; let cu = 0;
-    S.push({ id: 'pdcfv', nome: s.cFv === 'gia' ? 'Pompa di calore, con i tuoi pannelli' : NOMI.pdcfv, nota: s.cFv === 'gia' ? 'I pannelli danno una parte della corrente: conto solo la pompa di calore.' : `${notaP} Il risparmio comprende anche la luce di casa.`, P, spesa: spPdc + (s.cFv === 'gia' ? 0 : costoSole), evitata, risparmio: prima - 70 + u.w.risparmioAnno1, dopo: 70 - u.w.risparmioAnno1, incentivo: u.h.incentivo + u.w.detrazioneAnnua * 10, tipo: s.cFv === 'gia' ? u.h.tipo : 'Conto Termico e detrazione', flussi: fl, cumulato: fl.map(q => (cu += q)), rientro: M.rientro(fl), van: M.van(.03, fl), prud: fai(.9).flussi, copre: u.w.dopo.autosufficienza });
+    S.push({ id: 'pdcfv', nome: s.cFv === 'gia' ? 'Pompa di calore, con i tuoi pannelli' : NOMI.pdcfv, nota: s.cFv === 'gia' ? 'I pannelli danno una parte della corrente: conto solo la pompa di calore.' : `${notaP} Il risparmio comprende anche la luce di casa.`, P, spesa: spPdc + (s.cFv === 'gia' ? 0 : costoSole), evitata, risparmio: prima - 70 + u.w.risparmioAnno1, dopo: 70 - u.w.risparmioAnno1, incentivo: u.h.incentivo + u.w.detrazioneAnnua * 10, tipo: s.cFv === 'gia' ? u.h.tipo : 'Conto Termico e detrazione', flussi: fl, cumulato: fl.map(q => (cu += q)), rientro: M.rientroStabile(fl), van: M.van(.03, fl), prud: fai(.9).flussi, copre: u.w.dopo.autosufficienza });
   }
-  for (const y of S) { let q = 0; y.cumPrud = y.prud.map(v => (q += v)); y.rientroPrud = M.rientro(y.prud); }
+  for (const y of S) { let q = 0; y.cumPrud = y.prud.map(v => (q += v)); y.rientroPrud = M.rientroStabile(y.prud); }
   S.sort((a, b) => b.van - a.van);
   const scelta = S.find(y => y.id === s.cSol) || S[0], etaU = cambio ? Math.max(eta, etaN) : eta, I = [];
   /* isolamento: superficie, trasmittanza dopo, prezzo */

@@ -87,7 +87,7 @@
   function economia({ spesa, evitata = 0, prima, dopo, manut = 0, conto = 0, detrazione = 0, irpef = Infinity, anni = 20, tasso = .03 }) {
     const rata = Math.min(spesa * detrazione / 10, irpef), usaConto = conto >= rata * 10, C = spesa - evitata, f = [-C];
     for (let t = 1; t <= anni; t++) f.push(prima - dopo - manut + (usaConto ? (t === 1 ? conto : 0) : t <= 10 ? rata : 0));
-    let c = 0; return { spesa, evitata, risparmio: prima - dopo - manut, incentivo: usaConto ? conto : rata * 10, tipo: (usaConto ? conto : rata) <= 0 ? 'nessuno' : usaConto ? 'Conto Termico' : 'detrazione', flussi: f, cumulato: f.map(x => (c += x)), rientro: M.rientro(f), van: M.van(tasso, f) };
+    let c = 0; return { spesa, evitata, risparmio: prima - dopo - manut, incentivo: usaConto ? conto : rata * 10, tipo: (usaConto ? conto : rata) <= 0 ? 'nessuno' : usaConto ? 'Conto Termico' : 'detrazione', flussi: f, cumulato: f.map(x => (c += x)), rientro: M.rientroStabile(f), van: M.van(tasso, f) };
   }
   return { MURI, TETTI, PAVIMENTI, FINESTRE, SOPRA, SOTTO, VETTORI, STAGIONE, QUF, trasmittanza, edificio, fabbisogno, acqua, fchart, solare, contoTermico, biomassaAmmessa, cop, caricoPdc, economia };
 });

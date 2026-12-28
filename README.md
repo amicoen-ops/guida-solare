@@ -24,6 +24,13 @@ Per usarla senza rete, scarica `guida-solare/guida-solare.html` e aprila con un 
 - Manutenzione, usura dell'inverter, grandine e danni
 - Dispersioni della casa e riscaldamento: gas, pompa di calore, pellet, legna, solare termico
 - Diagnosi di un impianto esistente
+- Durata dei pannelli, calo di resa, smontaggio e sostituzione, compresi nel rientro
+- Comunità energetica: quanto aggiunge, con i dati ARERA e GSE
+- Scaldacqua o auto che seguono il sole, con un programma pronto per Chronos
+
+## In Home Assistant
+
+La cartella `custom_components/guida_solare` porta la guida nella barra laterale e calcola il sole disponibile per ogni apparecchio. [Chronos Scheduler](https://github.com/Pricesswg/Chronos-Scheduler) di Alessandro Simonitto (MIT) accende e spegne. Istruzioni, prove e limiti: [chronos.md](chronos.md).
 
 ## Cartelle
 
@@ -33,6 +40,8 @@ Per usarla senza rete, scarica `guida-solare/guida-solare.html` e aprila con un 
 | `guida-solare/dati/` | Dati climatici e consumi, con gli script che li ricreano |
 | `guida-solare/test/` | Test automatici |
 | `guida-solare/PROGETTO.md` | Scelte, verifiche e punti deboli |
+| `custom_components/guida_solare/` | Integrazione per Home Assistant |
+| `test-ha/` | Prove con Home Assistant e Chronos veri |
 | `*.md` | Norme, metodi di calcolo, Home Assistant, progetti simili |
 
 ## Sviluppo

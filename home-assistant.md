@@ -449,15 +449,15 @@ Se un giorno servirà il collegamento da una pagina esterna:
 
 1. **Ora:** motore puro, custom element, `index.html`, sorgente manuale, contratto della sezione 7, prove sul motore.
 2. **Poi, senza dati:** pagina aperta in Home Assistant come dashboard "Pagina web".
-3. **Prima lettura:** adattatore `callWS` e pannello caricato a mano da `www`.
-4. **Uso stabile:** integrazione personalizzata che registra il pannello, ed eventualmente crea sensori come la resa attesa.
+3. **Fatto, prima lettura:** consumi orari dalle statistiche della dashboard Energia, con `callWS`.
+4. **Fatto, uso stabile:** integrazione `guida_solare`, che registra il pannello e crea i sensori del sole disponibile. Vedi [chronos.md](chronos.md).
 5. **Solo se serve:** app con ingress, per esempio per ottimizzazioni pesanti.
 
 ---
 
 ## 10. Cosa non è confermato
 
-- Nessuna prova su un'istanza reale: comandi e risposte vengono dal codice. Gli esempi JSON hanno valori inventati.
+- Pannello, statistiche orarie e programmi di Chronos sono provati su Home Assistant 2026.10.4 con dati finti (28 dicembre 2026), non in una casa reale. Il resto viene dal codice. Gli esempi JSON hanno valori inventati.
 - Il nuovo formato delle preferenze Energia è solo in `dev`. Il numero di versione indica la 2027.1, ma non c'è ancora un tag pubblicato: potrebbe cambiare o slittare.
 - Collegamento WebSocket da un'altra origine senza configurare CORS: dedotto dal codice.
 - Se le API di PVGIS, Forecast.Solar o Open-Meteo siano richiamabili direttamente da un browser: non verificato. Se non lo sono, serve inserimento manuale, un file o il passaggio da Home Assistant.

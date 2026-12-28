@@ -1,0 +1,14 @@
+{
+  "domain": "guida_solare",
+  "name": "Guida solare",
+  "after_dependencies": ["chronos", "energy", "recorder"],
+  "codeowners": ["@amicoen-ops"],
+  "config_flow": true,
+  "dependencies": ["frontend", "http", "panel_custom", "websocket_api"],
+  "documentation": "https://github.com/amicoen-ops/guida-solare/blob/main/chronos.md",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/amicoen-ops/guida-solare/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.1.0"
+}

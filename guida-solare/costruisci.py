@@ -2,7 +2,12 @@
 import pathlib
 q = pathlib.Path(__file__).parent
 leggi = lambda p: (q / p).read_text(encoding='utf8')
-assert '</script' not in leggi('src/interfaccia.js') + leggi('src/motore.js') + leggi('src/computo.js') + leggi('src/luogo.js') + leggi('src/alternative.js') + leggi('src/terzi.js') + leggi('src/prezzi.js') + leggi('src/tetto.js') + leggi('src/moduli.js') + leggi('src/mappa.js') + leggi('src/disegno.js') + leggi('src/vista3d.js') + leggi('src/interfaccia-disegno.js') + leggi('src/riscaldamento.js') + leggi('src/interfaccia-termica.js') + leggi('dati/dati.json') + leggi('dati/comuni.json')
+# In ordine: ognuno usa quelli sopra.
+PEZZI = ['window.DATI_SOLARE=' + leggi('dati/dati.json') + ';', 'window.COMUNI_SOLARE=' + leggi('dati/comuni.json') + ';'] + [leggi(f'src/{n}.js') for n in (
+    'motore', 'computo', 'moduli', 'luogo', 'alternative', 'terzi', 'prezzi', 'cer', 'chronos', 'tetto', 'mappa', 'disegno', 'vista3d',
+    'interfaccia-disegno', 'riscaldamento', 'interfaccia-termica', 'interfaccia')]
+assert not any('</script' in x for x in PEZZI)
+script = '\n'.join(f'<script>{x}</script>' for x in PEZZI)
 html = f'''<!DOCTYPE html>
 <html lang="it"><head><meta charset="utf-8"><title>Guida solare</title>
 <meta name="claude:search" content="Calcolatore in italiano per fotovoltaico nuovo ed esistente, batterie e riscaldamento, tarato sul comune della casa. Si inseriscono investimento, consumi, tetto e prezzo dell'energia e si legge in quanti anni si rientra della spesa. Confronta batterie LFP, NMC, al sale e a ioni di sodio, con diagnosi della resa. Fascia gialla con il risultato sempre visibile, grafici e tabelle.">
@@ -10,23 +15,9 @@ html = f'''<!DOCTYPE html>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600&display=swap" rel="stylesheet">
 <style>:root{{color-scheme:light dark}}:root[data-theme=light]{{color-scheme:light}}:root[data-theme=dark]{{color-scheme:dark}}body{{margin:0;background:light-dark(#fff,#14130f)}}</style></head>
 <body><guida-solare></guida-solare>
-<script>window.DATI_SOLARE={leggi('dati/dati.json')};</script>
-<script>{leggi('src/motore.js')}</script>
-<script>{leggi('src/computo.js')}</script>
-<script>window.COMUNI_SOLARE={leggi('dati/comuni.json')};</script>
-<script>{leggi('src/moduli.js')}</script>
-<script>{leggi('src/luogo.js')}</script>
-<script>{leggi('src/alternative.js')}</script>
-<script>{leggi('src/terzi.js')}</script>
-<script>{leggi('src/prezzi.js')}</script>
-<script>{leggi('src/tetto.js')}</script>
-<script>{leggi('src/mappa.js')}</script>
-<script>{leggi('src/disegno.js')}</script>
-<script>{leggi('src/vista3d.js')}</script>
-<script>{leggi('src/interfaccia-disegno.js')}</script>
-<script>{leggi('src/riscaldamento.js')}</script>
-<script>{leggi('src/interfaccia-termica.js')}</script>
-<script>{leggi('src/interfaccia.js')}</script>
+{script}
 </body></html>
 '''
 (q / 'guida-solare.html').write_text(html, encoding='utf8'); print(len(html) // 1024, 'KB')
+# Lo stesso programma, in un file solo, per il pannello di Home Assistant.
+ha = q.parent / 'custom_components/guida_solare/www/guida-solare.js'; ha.parent.mkdir(exist_ok=True); ha.write_text('\n'.join(PEZZI), encoding='utf8')

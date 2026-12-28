@@ -240,6 +240,8 @@
      prima/dopo: {pv: Float64Array (anno 1), batteria: {...}|null}; stessi consumi (o consumiDopo). */
   function valuta(o) {
     const { consumi: L, prima, dopo, prezzi, costi, fisco = {}, anni = 25, degrado = 0.005, tasso = 0.03 } = o, Ld = o.consumiDopo || L;
+    /* fine: { vita, smonta, rimonta }: anni che restano ai pannelli, spesa per toglierli e per metterne di nuovi. Dopo il cambio la resa torna piena. */
+    const fineP = costi.fine && costi.fine.vita > 0 ? { smonta: 0, rimonta: 0, ...costi.fine, vita: Math.max(1, Math.round(costi.fine.vita)) } : null, etaP = t => fineP ? (t - 1) % fineP.vita : t - 1;
     const kFine = Math.pow(1 - degrado, anni - 1), scala = (v, k) => v && Float64Array.from(v, x => x * k);
     const nullo = new Float64Array(ORE);
     function punti(s, car) {                                  // simulazioni ai 4 estremi: impianto nuovo/vecchio, batteria nuova/a fine vita
@@ -251,7 +253,7 @@
     }
     const P0 = punti(prima, L), P1 = punti(dopo, Ld);
     const anno = (P, t) => {                                  // t = 1..anni
-      const x = kFine < 1 ? (1 - Math.pow(1 - degrado, t - 1)) / (1 - kFine) : 0;
+      const x = kFine < 1 ? (1 - Math.pow(1 - degrado, P === P1 ? etaP(t) : t - 1)) / (1 - kFine) : 0;
       const eta = P.vita === Infinity ? 0 : ((t - 1) % Math.max(1, Math.round(P.vita))) / Math.max(1, Math.round(P.vita));
       const mix = k => (P.A[k] * (1 - x) + P.B[k] * x) * (1 - eta) + (P.C[k] * (1 - x) + P.D[k] * x) * eta;
       const mixF = i => (P.A.prelF[i] * (1 - x) + P.B.prelF[i] * x) * (1 - eta) + (P.C.prelF[i] * (1 - x) + P.D.prelF[i] * x) * eta;
@@ -272,6 +274,7 @@
       let sost = 0;
       if (vita && t % vita === 0 && t < anni) sost += (costi.sostBatteria ?? 0);
       if ((costi.inverterAnni || [costi.inverterAnno]).includes(t) && t < anni) sost += costi.inverter || 0;
+      if (fineP && t % fineP.vita === 0) sost += fineP.smonta + (t < anni ? fineP.rimonta : 0);
       sost *= infl(t);
       const man = (typeof costi.manutenzione === 'function' ? costi.manutenzione(t) : costi.manutenzione || 0) * infl(t);
       const f = risparmio + detr - man - sost - imposta, acquistoBase = (a0 - a1) * k;
@@ -280,7 +283,7 @@
     let cum = 0;
     return {
       investimento: C0, risparmioAnno1: dettaglio[0].risparmio, detrazioneAnnua: rata, detrazionePersa: Math.max(0, detraibile / 10 - rata) * 10,
-      flussi, dettaglio, cumulato: flussi.map(x => (cum += x)), rientro: rientro(flussi), rientroStabile: rientroStabile(flussi), rientroAttualizzato: rientro(flussi.map((x, t) => x / Math.pow(1 + tasso, t))),
+      flussi, dettaglio, cumulato: flussi.map(x => (cum += x)), /* il rientro e' quello definitivo, ricambi compresi; primo = primo pareggio */ rientro: rientroStabile(flussi), primo: rientro(flussi), rientroAttualizzato: rientro(flussi.map((x, t) => x / Math.pow(1 + tasso, t))),
       van: van(tasso, flussi), tir: tir(flussi), vitaBatteria: vita, prima: P0.A, dopo: P1.A, dopoFineVita: P1.C
     };
   }

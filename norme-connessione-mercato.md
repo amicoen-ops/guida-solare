@@ -163,6 +163,28 @@ Si applica all'energia condivisa, per 20 anni, su impianti ≤ **1 MW**. `Pz` = 
 
 ---
 
+### Quanto rendono davvero le CER
+
+**Dati ufficiali, anno 2025** ([relazione ARERA 301/2026/I/efr](https://www.arera.it/fileadmin/allegati/docs/26/301-2026-I-efr.pdf), tabella 1, preconsuntivo). CER secondo il DM 7/12/2023:
+
+| Voce | Valore |
+|---|---|
+| Impianti e potenza | 898, 96.924 kW |
+| Energia condivisa | 29.905.407 kWh |
+| Contributo di rete | 412.886 € |
+| Tariffa premio | 3.452.600 € |
+| Totale per kWh condiviso | **0,129 €** |
+| Totale per kW | circa 40 € l'anno, da dividere tra tutti i soci |
+
+Il valore per kW è un minimo: molti impianti sono entrati durante l'anno. Al 30/6/2026 (tabella 2): 3.629 CER, 302,9 MW, 37.821 clienti.
+
+- **Prima la CER, poi l'impianto:** per la tariffa l'impianto deve entrare in esercizio dopo la costituzione della comunità.
+- **Costo GSE** (DM 106/2024, allegato 1, IVA esclusa): 15 € l'anno da 3 a 20 kW, più 1 € per ogni kW oltre 20.
+- **Tasse per i privati:** la tariffa premio non è reddito; l'energia venduta è un reddito diverso (Agenzia delle Entrate, risposta 22/2026, risoluzioni 18/E 2021 e 37/E 2024).
+- **Dati ufficiali che mancano:** guadagno medio per socio e costi reali di gestione di una CER.
+
+**Nell'esempio della guida** (Torino, 4,5 kWp e 5 kWh, 9.971 €): 112 € l'anno e rientro da 19,3 a 17,1 anni. Senza impianto, da solo consumatore: 97 € l'anno senza spesa. Ipotesi nostre: metà dell'energia ceduta viene condivisa, metà del ricavo va al socio.
+
 ## 4. Connessione
 
 ### 4.1 Modello Unico: fino a 200 kW

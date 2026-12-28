@@ -11,6 +11,7 @@ Contributi, due falde, curva di carico e sensibilità sono idee riscritte da zer
 | [battery-payback](https://github.com/larsvanbraam/battery-payback) | Batterie olandesi sui consumi orari veri | MIT | Classifica di modelli reali, ognuno nelle sue taglie | da fare |
 | [cersim](https://github.com/raccasamuele/comunita-energetica-cer) | Comunità energetiche e condomini | MIT | Energia condivisa e contributi GSE | da fare |
 | [electrITHA](https://github.com/giorgioparri/electr-it-ha) | Costo vero del kWh italiano in Home Assistant | GPL-3.0 | Leggere il prezzo reale dalla casa | per la fase Home Assistant |
+| [Chronos Scheduler](https://github.com/Pricesswg/Chronos-Scheduler) | Programmi settimanali e regole in Home Assistant, di Alessandro Simonitto | MIT | Accendere gli apparecchi quando c'è sole | **collegato**, senza copiare codice: [chronos.md](chronos.md) |
 | [EMHASS](https://github.com/davidusb-geek/emhass) | Ottimizza carichi e batteria in Home Assistant | MIT | Pilotare la batteria: affiancarlo, non rifarlo | per la fase Home Assistant |
 | [Energy Pilot](https://github.com/Clahen86/Energy-pilot) | Gestione automatica della casa | MIT | Modalità "ombra": mostra che cosa farebbe senza comandare; risparmio misurato | per la fase Home Assistant |
 | [Open-Meteo Solar Forecast](https://github.com/rany2/ha-open-meteo-solar-forecast) | Previsione di produzione | Apache-2.0 | Previsione gratuita con più falde | per la fase Home Assistant |

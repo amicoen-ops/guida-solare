@@ -35,3 +35,6 @@ test('totali: somma righe + 27,6% + IVA 10%; ore e prezzi dell’utente valgono'
   assert.ok(Math.abs(e.righe.filter(x => x.un === 'ore').reduce((a, x) => a + x.q, 0) - 50) < 1e-9); assert.strictEqual(e.righe[0].tot, 0);
   assert.ok(c.ore / 4.5 > 4 && c.ore / 4.5 < 8.5, 'ore per kWp: ' + c.ore / 4.5);
 });
+test('fine vita: 10 moduli su tegole, a mano', () => {
+  const x = require('../src/computo.js').fineVita({ n: 10, tetto: 'tegole', costoOra: 28 }), k = 1.276 * 1.1; assert.ok(Math.abs(x.smonta - ((8 + 7.5) * 28 + 600) * k) < 1e-6); assert.ok(Math.abs(x.rimonta - (800 + 7.5 * 28) * k) < 1e-6);
+});

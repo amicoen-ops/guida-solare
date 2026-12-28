@@ -1,0 +1,113 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "I sensori della casa",
+        "data": {
+          "rete": "Potenza della rete",
+          "inverti": "Nel mio sensore l’immissione è positiva",
+          "immissione": "Potenza immessa, se è un sensore a parte",
+          "batteria": "Potenza della batteria",
+          "soc": "Carica della batteria",
+          "soc_min": "Prima carica la batteria fino a",
+          "prezzo": "Quanto paghi un kWh",
+          "ritiro": "Quanto ti pagano un kWh immesso"
+        },
+        "data_description": {
+          "rete": "Positiva quando prelevi, negativa quando immetti.",
+          "immissione": "Solo se prelievo e immissione sono due sensori diversi.",
+          "batteria": "Positiva quando si scarica, negativa quando si carica.",
+          "soc_min": "0 = gli apparecchi vengono prima della batteria.",
+          "prezzo": "Solo la parte che cambia con i consumi."
+        }
+      },
+      "reconfigure": {
+        "title": "I sensori della casa",
+        "data": {
+          "rete": "Potenza della rete",
+          "inverti": "Nel mio sensore l’immissione è positiva",
+          "immissione": "Potenza immessa, se è un sensore a parte",
+          "batteria": "Potenza della batteria",
+          "soc": "Carica della batteria",
+          "soc_min": "Prima carica la batteria fino a",
+          "prezzo": "Quanto paghi un kWh",
+          "ritiro": "Quanto ti pagano un kWh immesso"
+        },
+        "data_description": {
+          "rete": "Positiva quando prelevi, negativa quando immetti.",
+          "immissione": "Solo se prelievo e immissione sono due sensori diversi.",
+          "batteria": "Positiva quando si scarica, negativa quando si carica.",
+          "soc_min": "0 = gli apparecchi vengono prima della batteria.",
+          "prezzo": "Solo la parte che cambia con i consumi."
+        }
+      }
+    },
+    "abort": {
+      "reconfigure_successful": "Salvato.",
+      "single_instance_allowed": "Guida solare è già configurata."
+    }
+  },
+  "config_subentries": {
+    "carico": {
+      "entry_type": "Apparecchio",
+      "initiate_flow": {
+        "user": "Aggiungi un apparecchio",
+        "reconfigure": "Modifica"
+      },
+      "step": {
+        "user": {
+          "title": "Apparecchio che segue il sole",
+          "data": {
+            "name": "Nome",
+            "entita": "Interruttore",
+            "potenza": "Potenza",
+            "sensore": "Potenza misurata",
+            "priorita": "Priorità"
+          },
+          "data_description": {
+            "entita": "L’interruttore o il relè che lo accende.",
+            "potenza": "Dalla targa dell’apparecchio.",
+            "sensore": "Se la presa la misura: rende il conto più preciso.",
+            "priorita": "1 riceve il sole per primo, 9 per ultimo."
+          }
+        },
+        "reconfigure": {
+          "title": "Apparecchio che segue il sole",
+          "data": {
+            "name": "Nome",
+            "entita": "Interruttore",
+            "potenza": "Potenza",
+            "sensore": "Potenza misurata",
+            "priorita": "Priorità"
+          },
+          "data_description": {
+            "entita": "L’interruttore o il relè che lo accende.",
+            "potenza": "Dalla targa dell’apparecchio.",
+            "sensore": "Se la presa la misura: rende il conto più preciso.",
+            "priorita": "1 riceve il sole per primo, 9 per ultimo."
+          }
+        }
+      },
+      "abort": {
+        "already_configured": "Questo interruttore c’è già.",
+        "reconfigure_successful": "Salvato."
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "sole": {
+        "name": "Sole disponibile"
+      },
+      "sole_carico": {
+        "name": "Sole disponibile"
+      },
+      "energia": {
+        "name": "Energia del sole usata"
+      },
+      "risparmio": {
+        "name": "Risparmio"
+      }
+    }
+  }
+}

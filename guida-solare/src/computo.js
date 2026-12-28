@@ -124,6 +124,12 @@
     const fisse = voci[0].anno + pul + dan, annua = t => totale ?? fisse + guasti(t); let tot = 0; for (let t = 1; t <= anni; t++) tot += annua(t);
     return { voci, annua, inverterAnni: inv, inverter, primo: annua(1), totale: tot + inv.length * inverter, media: (tot + inv.length * inverter) / anni };
   }
+  /* Fine vita dei pannelli. Il trattamento non si paga: per i pannelli venduti dal 13/8/2012 e' a carico del produttore (D.Lgs. 49/2014, art. 24-bis).
+     Restano a chi li possiede smontaggio, sicurezza e trasporto; per il cambio, i moduli nuovi sulle staffe che ci sono gia'. Le ore sono una stima: meta' della posa. */
+  function fineVita({ n, tetto = 'tegole', costoOra = 28, prezzi, ...o }) {
+    const P = { ...PREZZI, ...prezzi }, h = TETTI[tetto].ore / 2 * n;
+    return { smonta: totale([{ tot: (8 + h) * costoOra }, { tot: P.sicurezza }, { tot: 100 }], o).totale, rimonta: totale([{ tot: n * P.modulo }, { tot: h * costoOra }], o).totale, ore: 8 + h };
+  }
   /* Allaccio della batteria: protezioni, cavi e ore. Con inverter gia' ibrido servono meno ore. */
   function allaccioBatteria(o) {
     const P = { ...PREZZI, ...o.prezzi }, h = o.esistente ? 9 : 4, righe = [
@@ -132,5 +138,5 @@
     for (const x of righe) { x.gruppo = 'Allaccio della batteria'; x.tot = x.q * x.pu; }
     return { righe, ore: h, ...totale(righe, o) };
   }
-  return { MODULO, TETTI, PREZZI, stringhe, dimensiona, computo, ottimizzatori, inverterSe, allaccioBatteria, manutenzione, IZ_DC, IZ_AC, K_DC, K_AC };
+  return { MODULO, TETTI, PREZZI, stringhe, dimensiona, computo, ottimizzatori, inverterSe, allaccioBatteria, manutenzione, fineVita, IZ_DC, IZ_AC, K_DC, K_AC };
 });

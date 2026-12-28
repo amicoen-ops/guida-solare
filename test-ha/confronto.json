@@ -1,0 +1,320 @@
+{
+ "boiler|sereno|ricetta|0": {
+  "accensioni_utili": 1,
+  "prelievo_casa": 2.67,
+  "accensioni": 1,
+  "sole": 3.3,
+  "rete": 0.0,
+  "fatto": {
+   "boiler": 3.3
+  }
+ },
+ "boiler|sereno|immissione|0": {
+  "accensioni_utili": 7,
+  "prelievo_casa": 2.67,
+  "accensioni": 7,
+  "sole": 3.3,
+  "rete": 0.0,
+  "fatto": {
+   "boiler": 3.3
+  }
+ },
+ "boiler|sereno|immissione_negativa|0": {
+  "accensioni_utili": 1,
+  "prelievo_casa": 2.67,
+  "accensioni": 1,
+  "sole": 3.3,
+  "rete": 0.0,
+  "fatto": {
+   "boiler": 3.3
+  }
+ },
+ "boiler|sereno|guida|0": {
+  "accensioni_utili": 1,
+  "prelievo_casa": 2.67,
+  "accensioni": 1,
+  "sole": 3.3,
+  "rete": 0.0,
+  "fatto": {
+   "boiler": 3.3
+  }
+ },
+ "boiler|variabile|ricetta|0": {
+  "accensioni_utili": 1,
+  "prelievo_casa": 3.15,
+  "accensioni": 1,
+  "sole": 2.89,
+  "rete": 0.41,
+  "fatto": {
+   "boiler": 3.3
+  }
+ },
+ "boiler|variabile|immissione|0": {
+  "accensioni_utili": 14,
+  "prelievo_casa": 2.91,
+  "accensioni": 16,
+  "sole": 3.13,
+  "rete": 0.17,
+  "fatto": {
+   "boiler": 3.3
+  }
+ },
+ "boiler|variabile|immissione_negativa|0": {
+  "accensioni_utili": 3,
+  "prelievo_casa": 2.92,
+  "accensioni": 3,
+  "sole": 3.12,
+  "rete": 0.18,
+  "fatto": {
+   "boiler": 3.3
+  }
+ },
+ "boiler|variabile|guida|0": {
+  "accensioni_utili": 3,
+  "prelievo_casa": 2.92,
+  "accensioni": 5,
+  "sole": 3.12,
+  "rete": 0.18,
+  "fatto": {
+   "boiler": 3.3
+  }
+ },
+ "boiler|coperto|ricetta|0": {
+  "accensioni_utili": 0,
+  "prelievo_casa": 3.23,
+  "accensioni": 0,
+  "sole": 0.0,
+  "rete": 0.0,
+  "fatto": {
+   "boiler": 0.0
+  }
+ },
+ "boiler|coperto|immissione|0": {
+  "accensioni_utili": 1,
+  "prelievo_casa": 6.49,
+  "accensioni": 1,
+  "sole": 0.03,
+  "rete": 3.27,
+  "fatto": {
+   "boiler": 3.3
+  }
+ },
+ "boiler|coperto|immissione_negativa|0": {
+  "accensioni_utili": 1,
+  "prelievo_casa": 6.49,
+  "accensioni": 1,
+  "sole": 0.03,
+  "rete": 3.27,
+  "fatto": {
+   "boiler": 3.3
+  }
+ },
+ "boiler|coperto|guida|0": {
+  "accensioni_utili": 1,
+  "prelievo_casa": 6.49,
+  "accensioni": 1,
+  "sole": 0.03,
+  "rete": 3.27,
+  "fatto": {
+   "boiler": 3.3
+  }
+ },
+ "boiler+auto|sereno|ricetta|0": {
+  "accensioni_utili": 2,
+  "prelievo_casa": 2.95,
+  "accensioni": 2,
+  "sole": 9.04,
+  "rete": 0.28,
+  "fatto": {
+   "boiler": 3.3,
+   "auto": 6.02
+  }
+ },
+ "boiler+auto|sereno|immissione|0": {
+  "accensioni_utili": 10,
+  "prelievo_casa": 2.67,
+  "accensioni": 10,
+  "sole": 9.31,
+  "rete": 0.0,
+  "fatto": {
+   "boiler": 3.3,
+   "auto": 6.02
+  }
+ },
+ "boiler+auto|sereno|immissione_negativa|0": {
+  "accensioni_utili": 2,
+  "prelievo_casa": 2.67,
+  "accensioni": 2,
+  "sole": 9.31,
+  "rete": 0.0,
+  "fatto": {
+   "boiler": 3.3,
+   "auto": 6.02
+  }
+ },
+ "boiler+auto|sereno|guida|0": {
+  "accensioni_utili": 2,
+  "prelievo_casa": 2.67,
+  "accensioni": 2,
+  "sole": 9.31,
+  "rete": 0.0,
+  "fatto": {
+   "boiler": 3.3,
+   "auto": 6.02
+  }
+ },
+ "boiler+auto|variabile|ricetta|0": {
+  "accensioni_utili": 2,
+  "prelievo_casa": 6.41,
+  "accensioni": 2,
+  "sole": 5.64,
+  "rete": 3.68,
+  "fatto": {
+   "boiler": 3.3,
+   "auto": 6.02
+  }
+ },
+ "boiler+auto|variabile|immissione|0": {
+  "accensioni_utili": 44,
+  "prelievo_casa": 3.6,
+  "accensioni": 54,
+  "sole": 8.46,
+  "rete": 0.86,
+  "fatto": {
+   "boiler": 3.3,
+   "auto": 6.02
+  }
+ },
+ "boiler+auto|variabile|immissione_negativa|0": {
+  "accensioni_utili": 7,
+  "prelievo_casa": 3.72,
+  "accensioni": 7,
+  "sole": 8.34,
+  "rete": 0.98,
+  "fatto": {
+   "boiler": 3.3,
+   "auto": 6.02
+  }
+ },
+ "boiler+auto|variabile|guida|0": {
+  "accensioni_utili": 8,
+  "prelievo_casa": 3.87,
+  "accensioni": 13,
+  "sole": 8.18,
+  "rete": 1.13,
+  "fatto": {
+   "boiler": 3.3,
+   "auto": 6.02
+  }
+ },
+ "boiler+auto|coperto|ricetta|0": {
+  "accensioni_utili": 0,
+  "prelievo_casa": 3.23,
+  "accensioni": 0,
+  "sole": 0.0,
+  "rete": 0.0,
+  "fatto": {
+   "boiler": 0.0,
+   "auto": 0.0
+  }
+ },
+ "boiler+auto|coperto|immissione|0": {
+  "accensioni_utili": 2,
+  "prelievo_casa": 12.51,
+  "accensioni": 2,
+  "sole": 0.03,
+  "rete": 9.28,
+  "fatto": {
+   "boiler": 3.3,
+   "auto": 6.02
+  }
+ },
+ "boiler+auto|coperto|immissione_negativa|0": {
+  "accensioni_utili": 2,
+  "prelievo_casa": 12.51,
+  "accensioni": 2,
+  "sole": 0.03,
+  "rete": 9.28,
+  "fatto": {
+   "boiler": 3.3,
+   "auto": 6.02
+  }
+ },
+ "boiler+auto|coperto|guida|0": {
+  "accensioni_utili": 2,
+  "prelievo_casa": 12.51,
+  "accensioni": 2,
+  "sole": 0.03,
+  "rete": 9.28,
+  "fatto": {
+   "boiler": 3.3,
+   "auto": 6.02
+  }
+ },
+ "boiler+auto|sereno|immissione_negativa|5": {
+  "accensioni_utili": 2,
+  "prelievo_casa": 1.7,
+  "accensioni": 2,
+  "sole": 9.23,
+  "rete": 0.09,
+  "fatto": {
+   "boiler": 3.3,
+   "auto": 6.02
+  }
+ },
+ "boiler+auto|sereno|guida|5": {
+  "accensioni_utili": 2,
+  "prelievo_casa": 1.7,
+  "accensioni": 2,
+  "sole": 9.31,
+  "rete": 0.0,
+  "fatto": {
+   "boiler": 3.3,
+   "auto": 6.02
+  }
+ },
+ "boiler+auto|variabile|immissione_negativa|5": {
+  "accensioni_utili": 2,
+  "prelievo_casa": 1.84,
+  "accensioni": 2,
+  "sole": 7.15,
+  "rete": 2.17,
+  "fatto": {
+   "boiler": 3.3,
+   "auto": 6.02
+  }
+ },
+ "boiler+auto|variabile|guida|5": {
+  "accensioni_utili": 8,
+  "prelievo_casa": 1.74,
+  "accensioni": 13,
+  "sole": 8.18,
+  "rete": 1.13,
+  "fatto": {
+   "boiler": 3.3,
+   "auto": 6.02
+  }
+ },
+ "boiler+auto|coperto|immissione_negativa|5": {
+  "accensioni_utili": 2,
+  "prelievo_casa": 9.28,
+  "accensioni": 2,
+  "sole": 0.03,
+  "rete": 9.28,
+  "fatto": {
+   "boiler": 3.3,
+   "auto": 6.02
+  }
+ },
+ "boiler+auto|coperto|guida|5": {
+  "accensioni_utili": 2,
+  "prelievo_casa": 9.28,
+  "accensioni": 2,
+  "sole": 0.03,
+  "rete": 9.28,
+  "fatto": {
+   "boiler": 3.3,
+   "auto": 6.02
+  }
+ }
+}

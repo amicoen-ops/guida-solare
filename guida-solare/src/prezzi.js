@@ -36,7 +36,7 @@
   }
   /* Quota dei futuri in cui la spesa e' recuperata alla fine, e rientro nel caso di mezzo. d: dettaglio di Motore.valuta. */
   function esiti({ investimento, dettaglio, prezzo, futuri }) {
-    const r = futuri.map(p => { let c = -investimento, t0 = null; dettaglio.forEach((d, i) => { const f = d.acquistoBase * p[i] / prezzo + d.altro, c0 = c; c += f; if (t0 == null && c >= 0) t0 = i + (f > 0 ? -c0 / f : 0); }); return { fine: c, t0 }; });
+    const r = futuri.map(p => { let c = -investimento, t0 = null; dettaglio.forEach((d, i) => { const f = d.acquistoBase * p[i] / prezzo + d.altro, c0 = c; c += f; if (c < 0) t0 = null; else if (t0 == null) t0 = i + (f > 0 ? -c0 / f : 0); }); return { fine: c, t0 }; });
     const o = r.map(x => x.t0 ?? Infinity).sort((a, b) => a - b), q = k => { const v = o[Math.min(o.length - 1, Math.floor(o.length * k))]; return v === Infinity ? null : v; };
     return { quota: r.filter(x => x.fine >= 0).length / r.length, mezzo: q(.5), presto: q(.1), tardi: q(.9) };
   }

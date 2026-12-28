@@ -1,0 +1,113 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Your home’s sensors",
+        "data": {
+          "rete": "Grid power",
+          "inverti": "My sensor is positive when exporting",
+          "immissione": "Export power, if it is a separate sensor",
+          "batteria": "Battery power",
+          "soc": "Battery charge",
+          "soc_min": "Charge the battery first up to",
+          "prezzo": "Price you pay per kWh",
+          "ritiro": "Price you get per exported kWh"
+        },
+        "data_description": {
+          "rete": "Positive when importing, negative when exporting.",
+          "immissione": "Only if import and export are two different sensors.",
+          "batteria": "Positive when discharging, negative when charging.",
+          "soc_min": "0 = appliances come before the battery.",
+          "prezzo": "Only the part that depends on usage."
+        }
+      },
+      "reconfigure": {
+        "title": "Your home’s sensors",
+        "data": {
+          "rete": "Grid power",
+          "inverti": "My sensor is positive when exporting",
+          "immissione": "Export power, if it is a separate sensor",
+          "batteria": "Battery power",
+          "soc": "Battery charge",
+          "soc_min": "Charge the battery first up to",
+          "prezzo": "Price you pay per kWh",
+          "ritiro": "Price you get per exported kWh"
+        },
+        "data_description": {
+          "rete": "Positive when importing, negative when exporting.",
+          "immissione": "Only if import and export are two different sensors.",
+          "batteria": "Positive when discharging, negative when charging.",
+          "soc_min": "0 = appliances come before the battery.",
+          "prezzo": "Only the part that depends on usage."
+        }
+      }
+    },
+    "abort": {
+      "reconfigure_successful": "Saved.",
+      "single_instance_allowed": "Guida solare is already configured."
+    }
+  },
+  "config_subentries": {
+    "carico": {
+      "entry_type": "Appliance",
+      "initiate_flow": {
+        "user": "Add an appliance",
+        "reconfigure": "Edit"
+      },
+      "step": {
+        "user": {
+          "title": "Appliance that follows the sun",
+          "data": {
+            "name": "Name",
+            "entita": "Switch",
+            "potenza": "Power",
+            "sensore": "Measured power",
+            "priorita": "Priority"
+          },
+          "data_description": {
+            "entita": "The switch or relay that turns it on.",
+            "potenza": "From the appliance nameplate.",
+            "sensore": "If the plug measures it: makes the figure more accurate.",
+            "priorita": "1 gets the sun first, 9 last."
+          }
+        },
+        "reconfigure": {
+          "title": "Appliance that follows the sun",
+          "data": {
+            "name": "Name",
+            "entita": "Switch",
+            "potenza": "Power",
+            "sensore": "Measured power",
+            "priorita": "Priority"
+          },
+          "data_description": {
+            "entita": "The switch or relay that turns it on.",
+            "potenza": "From the appliance nameplate.",
+            "sensore": "If the plug measures it: makes the figure more accurate.",
+            "priorita": "1 gets the sun first, 9 last."
+          }
+        }
+      },
+      "abort": {
+        "already_configured": "This switch is already set up.",
+        "reconfigure_successful": "Saved."
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "sole": {
+        "name": "Available sun"
+      },
+      "sole_carico": {
+        "name": "Available sun"
+      },
+      "energia": {
+        "name": "Solar energy used"
+      },
+      "risparmio": {
+        "name": "Savings"
+      }
+    }
+  }
+}

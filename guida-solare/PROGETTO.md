@@ -61,3 +61,11 @@ Limiti delle sagome di riserva: quasi tutte riconosciute in automatico dalle fot
 **Prezzi storici.** Medie approssimate di SolarIQ. Il 2022 (0,371) è vicino alla media ARERA (0,364), il 2023 (0,301) è più basso (0,388): per questo la guida mostra anche un intervallo del 20%. Non è provato con le bollette vere di un impianto.
 
 **Fonti provate il 28 dicembre 2026 senza riuscirci:** PVGIS (fuori servizio fino al 3 gennaio), prezzario Piemonte 2026 (connessione interrotta), negozio Bluetti e Ministero del Lavoro (rifiutano le letture automatiche), rapporto danese sugli ottimizzatori (pagina spostata).
+
+**Rientro definitivo.** Dal 28 dicembre 2026 "rientro" è il momento dal quale il saldo resta positivo fino a 25 anni, con inverter, batteria e smontaggio dei pannelli compresi. Il primo pareggio resta indicato a parte. Con l'esempio di partenza: primo pareggio 11,1 anni, rientro 19,3.
+
+**Fine vita dei pannelli.** Smontaggio: 8 ore più metà delle ore di posa, sicurezza e 100 € di trasporto. Pannelli nuovi: prezzo dei moduli più metà delle ore di posa, sulle staffe esistenti. Sono stime. Per un impianto già acceso non entrano nel rientro dell'intervento: si pagano comunque.
+
+**Comunità energetica.** `src/cer.js` usa tariffe e contributi ufficiali 2026; le quote di energia condivisa e di ricavo al socio sono ipotesi modificabili.
+
+**Chronos.** `src/chronos.js` prepara il programma; `costruisci.py` crea anche il file del pannello di Home Assistant. Prove e limiti in `../chronos.md`.

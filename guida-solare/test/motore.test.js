@@ -88,3 +88,8 @@ test('ombre invernali non segnalate come fermo impianto', () => {
   const a = [60, 80, 120, 130, 150, 155, 165, 150, 120, 90, 60, 50], d = M.diagnosi({ attesiMesi: a, misuratiMesi: a.map((x, m) => x * ([11, 0].includes(m) ? .2 : m === 1 || m === 10 ? .4 : .8)), eta: 0 });
   assert.ok(!d.segnali.some(s => /fermo/.test(s.titolo))); assert.match(d.segnali[0].titolo, /Ombre/);
 });
+test('fine vita: spesa di smontaggio, pannelli nuovi e resa che riparte', () => {
+  const V = require('../src/motore.js').valuta, pv = new Float64Array(8760).fill(1), consumi = new Float64Array(8760).fill(2), o = { consumi, prima: {}, dopo: { pv }, prezzi: { acquisto: .1, vendita: 0 }, degrado: .01 };
+  const a = V({ ...o, costi: { totale: 0 } }).dettaglio, b = V({ ...o, costi: { totale: 0, fine: { vita: 20, smonta: 1000, rimonta: 2000 } } }).dettaglio, c = V({ ...o, costi: { totale: 0, fine: { vita: 25, smonta: 1000, rimonta: 2000 } } }).dettaglio, vic = (x, y, e = 1e-6) => assert.ok(Math.abs(x - y) < e, `${x} ${y}`);
+  vic(a[20].risparmio, 876 * .99 ** 20); vic(b[19].risparmio, a[19].risparmio); vic(b[20].risparmio, 876); assert.strictEqual(b[19].sostituzioni, 3000); assert.strictEqual(c[24].sostituzioni, 1000); vic(c[24].risparmio, a[24].risparmio);
+});

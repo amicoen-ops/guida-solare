@@ -316,6 +316,7 @@ Siti non raggiungibili da qui: regione.piemonte.it, vigilfuoco.it. Il sito gse.i
 ### 5.4 Pannelli a fine vita: D.Lgs. 49/2014
 - **Classificazione (art. 4 qq):** impianto **sotto 10 kW** = RAEE domestico, al centro di raccolta, raggruppamento R4. **Da 10 kW** = RAEE professionale.
 - **Novità, art. 24-bis** riscritto dal D.Lgs. 7/1/2026 n. 2 (GU 9/1/2026): per i pannelli immessi sul mercato dal **13/8/2012** paga il produttore, domestici o professionali.
+- **Che cosa resta da pagare:** smontaggio, sicurezza e trasporto. Nessun costo ufficiale trovato. La guida stima 1.451 € per 10 moduli su tegole, IVA compresa, e 1.418 € per dieci pannelli nuovi posati sulle staffe esistenti.
 - **Impianti incentivati (art. 40 c. 3):** il GSE trattiene quote a garanzia; in alternativa, garanzia tramite un sistema collettivo.
 - **Istruzioni operative:** DD MASE n. 45 del 12/3/2025. Il TAR Lazio, sentenza 13266/2026, ha ritenuto illegittima la quota di 10 € a modulo; definitività **non confermata**. Solo fonte secondaria: https://biblus.acca.it/notizie/fine-vita-dei-pannelli-fotovoltaici-illegittima-la-quota-da-10-euro/
 - **URL:** https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:2014-03-14;49
