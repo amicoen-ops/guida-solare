@@ -33,7 +33,7 @@
      Durata: come le altre LFP (6.000 cicli, 15 anni). E' un'ipotesi a favore: un articolo parla di 3.500 cicli. */
   const BLUETTI = {
     ep760: { nome: 'Bluetti EP760', fase: 'monofase', kW: 7.6, mod: 4.96, min: 1, max: 4, kit: 8087, passo: 2900, cei: 'non trovato' },
-    ep600: { nome: 'Bluetti EP600', fase: 'trifase', kW: 6, mod: 4.96, min: 1, max: 16, kit: 5587, passo: 2500, cei: 'dichiarato nella scheda' },
+    ep600: { nome: 'Bluetti EP600', fase: 'trifase', kW: 6, mod: 4.96, min: 1, max: 16, kit: 5587, passo: 2500, cei: 'nel volantino' },
     ep2000: { nome: 'Bluetti EP2000', fase: 'trifase', kW: 10.5, mod: 7.35, min: 2, max: 21, kit: 10397, passo: 3199, cei: 'non trovato' }
   };
   const BLU = { resa: .82, vuotoW: 57, dod: .9, cPot: .5, cicli: 6000, anni: 15, fine: .7 };
