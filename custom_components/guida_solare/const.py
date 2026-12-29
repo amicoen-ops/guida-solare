@@ -1,6 +1,6 @@
 """Nomi usati in tutta l'integrazione."""
 DOMAIN = "guida_solare"
-VERSIONE = "0.1.0"
+VERSIONE = "0.1.1"
 CARICO = "carico"                 # tipo di sotto-voce: un apparecchio che puo' seguire il sole
 
 RETE = "rete"                     # potenza di rete: + prelievo, - immissione
