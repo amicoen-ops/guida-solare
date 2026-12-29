@@ -1,19 +1,19 @@
 # Incentivi per fotovoltaico, accumulo, solare termico ed efficienza (abitazioni e piccoli edifici)
 
-Verifica al **28 dicembre 2026**. Ambito: cosa vale oggi e cosa vale dal 1° gennaio 2027.
+Verifica al **29 dicembre 2026**. Ambito: cosa vale oggi e cosa vale dal 1° gennaio 2027.
 
 **Legenda dello stato**
 - **letto nel testo ufficiale**: articolo letto su Normattiva, Gazzetta Ufficiale (GU) o MASE.
 - **solo fonte secondaria**: ricavato da risultati di ricerca (stampa di settore, riassunti di dossier). Il documento non è stato aperto.
 - **non confermato**: non trovato, oppure fonti discordanti.
 
-I siti di Camera, Senato, Agenzia delle Entrate, ENEA, MIMIT e le testate di settore non sono raggiungibili da questo ambiente. Il GSE rifiuta l'accesso automatico. Per queste fonti si è letto solo il riassunto fornito dalla ricerca web.
+I siti di Camera, Agenzia delle Entrate, ENEA, MIMIT e le testate di settore non sono raggiungibili da questo ambiente. Il GSE rifiuta l'accesso automatico. Per queste fonti si è letto solo il riassunto fornito dalla ricerca web.
 
 ---
 
 ## 0. Le tre cose da sapere subito
 
-1. **La legge di bilancio 2027 non è ancora legge.** Approvata dalla Camera il 22/12/2026, è in Aula al Senato il 28/12; fiducia e voto finale sono previsti il 29/12. Finché non esce in GU, dal 1° gennaio 2027 le aliquote sono **36% / 30%**, non 50% / 36%.
+1. **La legge di bilancio 2027 è stata approvata in via definitiva il 29/12/2026.** Per le spese del 2027 le aliquote restano **50%** per l'abitazione principale e **36%** negli altri casi, con tetto di 96.000 €. Manca la pubblicazione in GU: al 29/12 l'ultima Serie Generale è la n. 300 del 28/12.
 2. **Dal 1° gennaio 2027 cambiano i riferimenti di legge.** Il TUIR (DPR 917/1986) è sostituito dal Testo unico D.Lgs. 117/2026. L'art. 16-bis diventa art. 17, l'ecobonus art. 372, il limite per redditi alti art. 18. Anche l'IVA passa a un nuovo Testo unico (D.Lgs. 10/2026).
 3. **Nel Conto Termico 3.0 il fotovoltaico non spetta alle abitazioni private.** Per i privati vale solo su edifici del terziario. Il solare termico invece è ammesso anche sulle case.
 
@@ -26,8 +26,7 @@ I siti di Camera, Senato, Agenzia delle Entrate, ENEA, MIMIT e le testate di set
 | Periodo della spesa | Abitazione principale (*) | Altri casi | Tetto di spesa bonus ristrutturazioni | Anni | Stato |
 |---|---|---|---|---|---|
 | 1/1/2025 - 31/12/2026 | **50%** | **36%** | 96.000 € per unità immobiliare | 10 | letto nel testo ufficiale |
-| 2027, **scenario A: legge in vigore oggi** | **36%** | **30%** | 96.000 € | 10 | letto nel testo ufficiale |
-| 2027, **scenario B: se passa la legge di bilancio** | **50%** | **36%** | 96.000 € | 10 | solo fonte secondaria, non ancora legge |
+| 2027, legge di bilancio approvata il 29/12/2026 | **50%** | **36%** | 96.000 € | 10 | letto nel dossier del Senato, pubblicazione in GU da controllare |
 | 2028 - 2033 (bonus ristrutturazioni) | **30%** | **30%** | **48.000 €** | 10 | letto nel testo ufficiale |
 | 2028 in poi (ecobonus) | nessuna aliquota prevista | nessuna | - | - | l'art. 372 c. 18 si ferma al 2027 |
 
@@ -54,7 +53,7 @@ I siti di Camera, Senato, Agenzia delle Entrate, ENEA, MIMIT e le testate di set
 ### 1.3 Ecobonus: la strada specifica per il solare termico
 
 - **Cosa dice.** Detrazione su edifici esistenti. Per i pannelli solari per acqua calda la legge fissa un **valore massimo della detrazione di 60.000 €** (non della spesa).
-- **Aliquote.** Dal 2025 misura unica per tutti gli interventi: 50%/36% nel 2025-2026, 36%/30% nel 2027. In precedenza era 65% fino al 31/12/2024.
+- **Aliquote.** Dal 2025 misura unica per tutti gli interventi: 50%/36% nel 2025-2027. In precedenza era 65% fino al 31/12/2024.
 - **Atti.** Art. 14, c. 3-quinquies, DL 63/2013 per il 2026; **art. 372, c. 3, 15 e 18, D.Lgs. 117/2026** dal 2027.
 - **Spesa massima corrispondente** (calcolo nostro, 60.000 € diviso l'aliquota): 120.000 € al 50%; 166.667 € al 36%; 200.000 € al 30%.
 - **Ripartizione.** Dieci quote annuali.
@@ -106,18 +105,19 @@ La detrazione riduce l'imposta lorda. Se l'IRPEF dell'anno non basta, la parte e
 | Voto finale alla Camera (210 sì, 139 no) | 22/12/2026 | solo fonte secondaria |
 | Commissione Bilancio del Senato, invio in Aula | 27/12/2026 | solo fonte secondaria |
 | Discussione in Aula al Senato | 28/12/2026, ore 15 | solo fonte secondaria |
-| Fiducia e voto finale previsti | 29/12/2026, riserva il 30/12 | previsione, **non avvenuto** |
-| Pubblicazione in GU | - | **non avvenuta**: l'ultima Serie Generale è la n. 299 del 24/12/2026 (verificato sul sito GU) |
+| Fiducia al Senato (112 sì, 66 no) | 29/12/2026 | solo fonte secondaria |
+| Voto finale al Senato (107 sì, 60 no) | 29/12/2026 | solo fonte secondaria |
+| Pubblicazione in GU | - | **non avvenuta**: l'ultima Serie Generale è la n. 300 del 28/12/2026 (verificato sul sito GU il 29/12) |
 
 Atti: A.C. 3174-bis alla Camera, A.S. 2132 al Senato.
 
-**Cosa prevede per i bonus casa (solo fonte secondaria).** Alla Camera era l'art. 4 del disegno di legge; nel testo passato al Senato è il **comma 19 dell'articolo 1**. Abroga gli articoli 371-373 del D.Lgs. 117/2026 e inserisce:
+**Cosa prevede per i bonus casa (letto nel dossier A.S. 2132 del 23/12/2026, pagina 21; l'abrogazione degli articoli 371-373 solo da fonte secondaria).** Alla Camera era l'art. 4 del disegno di legge; nel testo approvato è il **comma 19 dell'articolo 1**. Abroga gli articoli 371-373 del D.Lgs. 117/2026 e inserisce:
 - art. 360-bis, sismabonus;
 - **art. 360-ter, ecobonus**;
 - **art. 360-quater, bonus ristrutturazioni** (e bonus mobili, tetto 5.000 €).
 
-**Effetti attesi per il 2027:**
-- aliquote 50% per l'abitazione principale e 36% negli altri casi;
+**Effetti per il 2027:**
+- aliquote 50% per l'abitazione principale e 36% negli altri casi. Il dossier le cita parlando dell'art. 360-ter (ecobonus); per le ristrutturazioni, la strada del fotovoltaico, le confermano le fonti secondarie;
 - bonus ristrutturazioni: tetto confermato a 96.000 €;
 - **ecobonus: tetto unico di spesa di 96.000 € per unità**, al posto dei massimali per singolo lavoro. Il solare termico resta ammesso e rientra in questo tetto;
 - parti comuni condominiali: 40.000 € per unità, secondo fonti giornalistiche e il dossier di novembre. Nel testo finale è **non confermato**;
@@ -127,9 +127,9 @@ Atti: A.C. 3174-bis alla Camera, A.S. 2132 al Senato.
 
 **Per le imprese (solo fonte secondaria):** contributo in conto capitale fino al 40% per nuovo fotovoltaico fino a 1 MW, contingente 3 GW, gestione GSE, con decreto attuativo da emanare. Le fonti discordano sulle risorse: 1,2 miliardi oppure 700 milioni nel 2028-2030. Una segnala che non si cumula con l'iperammortamento.
 
-**Da fare:** ricontrollare la GU dal 30 dicembre 2026 e passare il calcolatore allo scenario B solo dopo la pubblicazione.
+**Calcolatore:** dal 29 dicembre 2026 usa 50% e 36%. **Da fare:** ricontrollare il testo quando esce in GU.
 
-URL: <https://www.gazzettaufficiale.it/> · <https://www.senato.it/service/PDF/PDFServer/BGT/1533373.pdf> (dossier A.S. 2132, non aperto) · <https://www.rifday.it/2026/12/27/legge-bilancio-2027-rush-finale-al-senato-martedi-29-il-voto-definitivo-sul-provvedimento/> · <https://www.fanpage.it/live/manovra-2027-ultime-notizie-diretta-testo-legge-di-bilancio-senato-28-dicembre/> · <https://www.edilizia.com/bonus/ecobonus/ecobonus-2027-pompe-di-calore-geotermia-testo-manovra/>
+URL: <https://www.gazzettaufficiale.it/> · <https://www.senato.it/service/PDF/PDFServer/BGT/1533373.pdf> (dossier A.S. 2132, letto) · <https://www.milanofinanza.it/news/manovra-2027-dal-senato-via-libera-definitivo-con-107-si-202612291310585001> (voto finale, solo risultato di ricerca) · <https://www.rifday.it/2026/12/27/legge-bilancio-2027-rush-finale-al-senato-martedi-29-il-voto-definitivo-sul-provvedimento/> · <https://www.fanpage.it/live/manovra-2027-ultime-notizie-diretta-testo-legge-di-bilancio-senato-28-dicembre/> · <https://www.edilizia.com/bonus/ecobonus/ecobonus-2027-pompe-di-calore-geotermia-testo-manovra/>
 
 ---
 
@@ -331,7 +331,7 @@ URL: <https://www.mase.gov.it/portale/documents/d/guest/decreto-cer-pdf> · <htt
 |---|---|
 | Superbonus 110% | Chiuso, spese fino al 31/12/2025 |
 | Sconto in fattura e cessione | Vietati dal DL 11/2023 |
-| Ecobonus 65% sul solare termico | 50%/36% nel 2025-2026; 36%/30% nel 2027 con la legge in vigore |
+| Ecobonus 65% sul solare termico | 50%/36% nel 2025-2027 |
 | Nessun limite collegato al reddito per i bonus casa | Limite oltre 75.000 € per spese dal 2025 |
 | Conto Termico 2.0 (DM 16/2/2016) | Conto Termico 3.0 (DM 7/8/2025), correttivo in arrivo |
 | TUIR, art. 16-bis; DPR 633/1972 | D.Lgs. 117/2026, art. 17; D.Lgs. 10/2026 (dall'1/1/2027) |
@@ -341,7 +341,7 @@ URL: <https://www.mase.gov.it/portale/documents/d/guest/decreto-cer-pdf> · <htt
 
 ## 11. Punti rimasti aperti
 
-1. Approvazione e pubblicazione della legge di bilancio 2027, e testo esatto degli articoli 360-ter e 360-quater.
+1. Pubblicazione in GU della legge di bilancio 2027, e testo esatto degli articoli 360-ter e 360-quater.
 2. Tetto delle parti comuni nell'ecobonus 2027.
 3. Pubblicazione del correttivo al Conto Termico ed eventuali nuovi coefficienti.
 4. IVA dell'accumulo installato insieme al fotovoltaico.

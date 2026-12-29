@@ -1678,8 +1678,7 @@ const MESI = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ot
 const CHIAVE = 'guida-solare-v1', ENTITA = /^[a-z_]+\.[a-z0-9_]+$/;
 const FISCO = {
   p26: ['Spesa 2026, prima casa: 50%', .5], a26: ['Spesa 2026, altri immobili: 36%', .36],
-  p27: ['Spesa 2027, prima casa, legge oggi in vigore: 36%', .36], a27: ['Spesa 2027, altri immobili, legge oggi in vigore: 30%', .30],
-  p27b: ['Spesa 2027, prima casa, se passa la legge di bilancio: 50%', .5], no: ['Nessuna detrazione', 0]
+  p27: ['Spesa 2027, prima casa: 50%', .5], a27: ['Spesa 2027, altri immobili: 36%', .36], no: ['Nessuna detrazione', 0]
 };
 const BASE = {
   modo: 'nuovo', regione: 'Piemonte', contratto: '3 kW', annuo: 3500, sposta: 0,
@@ -1894,10 +1893,10 @@ ${TV.fonti(L)}
 <li>Misure dalla mappa: rettangolo più piccolo che contiene gli angoli che hai segnato sulla mappa catastale, più la sporgenza del tetto. Il catasto disegna i muri, non le gronde, e non è un rilievo: la precisione dipende dal foglio. Dove usi invece le sagome dalle foto aeree, sono riconosciute quasi tutte in automatico. Il loro lettore è stato provato su 276 edifici di un comune piemontese: rispetto ai dati di partenza lo scarto tipico è di 13-17 cm, il massimo circa mezzo metro. Non è un confronto con misure prese dal vero.</li>
 <li>Spazio sul tetto: distanza dai bordi di 0,6 m sul tetto piano dai ${L('https://catalogue-test.k2-systems.com/media/29/b2/e3/S-Dome-6-Xpress-assembly-it.pdf', 'manuali K2')}, 1 m per gli edifici soggetti a controllo dalla ${L('https://www.vigilfuoco.it/sites/default/files/2025-09/COORD_NOTA_01_09_2025_n_14030_linee_guida_FV.pdf', 'nota dei Vigili del Fuoco')} (letti solo dai risultati di ricerca); sulla falda da 0,3 a 0,5 m è pratica di posa: non ho trovato una norma nazionale che fissi questa misura per le case, controlla il regolamento edilizio del comune. Tra un modulo e l’altro lascio 2 cm. Spazio tra le file: sole di mezzogiorno del 21 dicembre, come nel materiale del corso.</li>
 <li>Ioni di sodio: resa, cicli e vita sono ipotesi mie, non dati misurati.</li></ul></div>
-<div><h3>Norme e prezzi al 28 dicembre 2026</h3><ul>
+<div><h3>Norme e prezzi al 29 dicembre 2026</h3><ul>
 <li>Minimo garantito 2026: 47,5 €/MWh (ARERA). I valori 2027 non erano ancora pubblicati.</li>
 <li>Scambio sul posto: chiuso ai nuovi impianti, uscita dopo 15 anni (${L('https://www.arera.it/fileadmin/allegati/docs/24/457-2024-R-efr.pdf', 'ARERA 457/2024')}).</li>
-<li>Detrazione 2027 al 50%: dipende dalla legge di bilancio, non ancora in Gazzetta. Tetto di spesa 96.000 €. Che copra anche la batteria risulta da fonti secondarie.</li>
+<li>Detrazione 2027: 50% sulla prima casa, 36% sulle altre (${L('https://www.senato.it/service/PDF/PDFServer/BGT/1533373.pdf', 'dossier del Senato, pagina 21')}). Il Senato ha dato il via libera definitivo il 29 dicembre 2026; la pubblicazione in Gazzetta non era ancora uscita. Tetto di spesa 96.000 €. Che copra anche la batteria risulta da fonti secondarie.</li>
 <li>IVA: 10% sul fotovoltaico. Su una batteria aggiunta dopo risulta il 22%: controlla che il preventivo la includa.</li></ul></div>
 <div><h3>Cosa non fa</h3><ul>
 <li>Non sostituisce il progetto e la verifica di un tecnico abilitato.</li>

@@ -1,4 +1,4 @@
-# Guida solare: nota di progetto (28 dicembre 2026)
+# Guida solare: nota di progetto (29 dicembre 2026)
 
 **Scopo.** Studio, progettazione e ottimizzazione energetica di impianti solari nuovi ed esistenti. Risposta sempre in vista: con un investimento X, in quanto tempo si rientra al costo dell'energia di oggi.
 
@@ -42,7 +42,7 @@
 
 **Scelte.** Prezzo dell'energia: il conto parte dalla crescita 1995-2026, perché il 4° trimestre 2026 è un picco (+37% sul 3°); prezzo fermo, solo inflazione, futuri bassi e alti restano sempre in tabella. Energia ceduta ferma al prezzo di oggi. Tassa futura spenta, ma il suo effetto è sempre scritto. L'indirizzo non viene salvato né inviato. Manutenzione: nel rientro dell'impianto nuovo; su quello esistente è mostrata a parte, perché si paga anche senza l'intervento (casella per caricarla). Biomassa: niente Conto Termico se si toglie metano o GPL.
 
-**Da aggiornare a gennaio 2027.** PVGIS, fuori servizio fino al 3 gennaio secondo l'utente: rifare il controllo sui comuni. Legge di bilancio (detrazione 36% o 50%), prezzo minimo garantito e tariffe 2027, prezzo ARERA del 1° trimestre 2027 in `src/prezzi.js`.
+**Da aggiornare a gennaio 2027.** PVGIS, fuori servizio fino al 3 gennaio secondo l'utente: rifare il controllo sui comuni. Legge di bilancio: controllare il testo in Gazzetta (la guida usa già 50% e 36%, approvati il 29 dicembre 2026), prezzo minimo garantito e tariffe 2027, prezzo ARERA del 1° trimestre 2027 in `src/prezzi.js`.
 
 **Dati deboli.** Batteria al sale (costo da fonti vecchie, consumo da uno studio simulato), ioni di sodio (ipotesi), costi unitari del fotovoltaico, prezzi dei moduli Jinko e REC, caldaie a pellet e a legna, finestre, piccoli guasti, prezzo del GPL. Per Bluetti: resa, consumo a vuoto e profondità di scarica letti nella scheda EP600; prezzi solo dai risultati di ricerca; certificato CEI 0-21 di EP760 ed EP2000 non trovato. Per gli ottimizzatori: un solo valore medio di recupero, le ombre vere cambiano da tetto a tetto. La lettura della curva di carico del distributore è provata solo su file costruiti da me.
 
@@ -62,7 +62,7 @@ Limiti delle sagome di riserva: quasi tutte riconosciute in automatico dalle fot
 
 **Fonti provate il 28 dicembre 2026 senza riuscirci:** PVGIS (fuori servizio fino al 3 gennaio), prezzario Piemonte 2026 (connessione interrotta), negozio Bluetti e Ministero del Lavoro (rifiutano le letture automatiche), rapporto danese sugli ottimizzatori (pagina spostata).
 
-**Rientro definitivo.** Dal 28 dicembre 2026 "rientro" è il momento dal quale il saldo resta positivo fino a 25 anni, con inverter, batteria e smontaggio dei pannelli compresi. Il primo pareggio resta indicato a parte. Con l'esempio di partenza: primo pareggio 11,1 anni, rientro 19,3.
+**Rientro definitivo.** Dal 28 dicembre 2026 "rientro" è il momento dal quale il saldo resta positivo fino a 25 anni, con inverter, batteria e smontaggio dei pannelli compresi. Il primo pareggio resta indicato a parte. Con l'esempio di partenza e la detrazione al 50%: primo pareggio 9,4 anni, rientro 17,7. Al 36%: 11,1 e 19,3.
 
 **Fine vita dei pannelli.** Smontaggio: 8 ore più metà delle ore di posa, sicurezza e 100 € di trasporto. Pannelli nuovi: prezzo dei moduli più metà delle ore di posa, sulle staffe esistenti. Sono stime. Per un impianto già acceso non entrano nel rientro dell'intervento: si pagano comunque.
 

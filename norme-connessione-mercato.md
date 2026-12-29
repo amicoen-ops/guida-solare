@@ -183,7 +183,7 @@ Il valore per kW è un minimo: molti impianti sono entrati durante l'anno. Al 30
 - **Tasse per i privati:** la tariffa premio non è reddito; l'energia venduta è un reddito diverso (Agenzia delle Entrate, risposta 22/2026, risoluzioni 18/E 2021 e 37/E 2024).
 - **Dati ufficiali che mancano:** guadagno medio per socio e costi reali di gestione di una CER.
 
-**Nell'esempio della guida** (Torino, 4,5 kWp e 5 kWh, 9.971 €): 112 € l'anno e rientro da 19,3 a 17,1 anni. Senza impianto, da solo consumatore: 97 € l'anno senza spesa. Ipotesi nostre: metà dell'energia ceduta viene condivisa, metà del ricavo va al socio.
+**Nell'esempio della guida** (Torino, 4,5 kWp e 5 kWh, 9.971 €): 112 € l'anno e rientro da 17,7 a 15,7 anni, con detrazione al 50%. Senza impianto, da solo consumatore: 97 € l'anno senza spesa. Ipotesi nostre: metà dell'energia ceduta viene condivisa, metà del ricavo va al socio.
 
 ## 4. Connessione
 

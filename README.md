@@ -70,7 +70,7 @@ Progetti di origine: [SolarIQ](https://github.com/archeido-srl/solariq) e [PV La
 
 ## Limiti
 
-Non sostituisce il progetto di un tecnico abilitato. Prezzi, incentivi e norme sono aggiornati al 28 dicembre 2026.
+Non sostituisce il progetto di un tecnico abilitato. Prezzi, incentivi e norme sono aggiornati al 29 dicembre 2026.
 
 ## Fonti dei dati
 
